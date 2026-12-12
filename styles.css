@@ -2152,3 +2152,40 @@ a.btn-as-link {
 }
 .pay-number-steps { color: var(--slate-600, #475569); }
 .pay-number-soon { color: var(--slate-600, #475569); font-style: italic; margin-bottom: 0 !important; }
+
+/* ---- Discussion candidat <-> administration ---- */
+.msg-compose { max-width: 760px; display: flex; flex-direction: column; gap: 0.5rem; background: #fff; border: 1.5px solid #e2e8f0; border-radius: 14px; padding: 0.9rem 1rem; margin-bottom: 1rem; }
+.msg-compose textarea, .chat-reply textarea { width: 100%; padding: 0.6rem 0.7rem; border: 1px solid #cbd5e1; border-radius: 10px; font: inherit; resize: vertical; box-sizing: border-box; }
+.msg-compose-row { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
+.msg-count { font-size: 0.75rem; color: #64748b; }
+.msg-send { border: 0; border-radius: 10px; padding: 0.6rem 1.3rem; background: linear-gradient(135deg, #f59e0b, #d97706); color: #fff; font: inherit; font-weight: 800; cursor: pointer; }
+.msg-send:disabled { opacity: 0.6; }
+.msg-card.mine { background: #eff6ff; border-color: #bfdbfe; margin-left: 1.5rem; }
+
+/* ---- Espace admin : À traiter et Discussions ---- */
+.admin-subtab .msg-badge { margin-left: 0.35rem; }
+.admin-live { font-size: 0.8rem; color: #475569; background: #f1f5f9; border-radius: 10px; padding: 0.5rem 0.75rem; margin: 0 0 1rem; }
+.admin-h { font-size: 1rem; margin: 1.1rem 0 0.6rem; }
+.todo-list { display: flex; flex-direction: column; gap: 0.7rem; max-width: 760px; }
+.todo-empty { color: #64748b; font-size: 0.9rem; padding: 0.6rem 0; }
+.todo-card { background: #fff; border: 1.5px solid #fcd34d; border-radius: 14px; padding: 0.9rem 1rem; display: flex; flex-direction: column; gap: 0.35rem; }
+.todo-card.chat { border-color: #bfdbfe; }
+.todo-top { display: flex; justify-content: space-between; gap: 0.6rem; align-items: baseline; flex-wrap: wrap; }
+.todo-meta { font-size: 0.85rem; color: #475569; line-height: 1.55; }
+.todo-meta a { color: #92400e; font-weight: 700; }
+.todo-actions { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.35rem; }
+.todo-ago { font-size: 0.78rem; color: #b45309; font-weight: 700; }
+.chat-list { display: flex; flex-direction: column; gap: 0.5rem; max-width: 760px; }
+.chat-row { display: flex; flex-direction: column; gap: 0.2rem; text-align: left; width: 100%; background: #fff; border: 1.5px solid #e2e8f0; border-radius: 12px; padding: 0.7rem 0.9rem; font: inherit; cursor: pointer; }
+.chat-row.unread { border-color: #f59e0b; background: #fffbeb; }
+.chat-row-top { display: flex; justify-content: space-between; gap: 0.6rem; align-items: baseline; }
+.chat-row time, .chat-bubble time { font-size: 0.72rem; color: #64748b; }
+.chat-row p { margin: 0; font-size: 0.84rem; color: #475569; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-thread { max-width: 760px; }
+.chat-thread-head { display: flex; align-items: center; gap: 0.7rem; margin-bottom: 0.8rem; flex-wrap: wrap; }
+.chat-msgs { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 0.9rem; }
+.chat-bubble { max-width: 88%; padding: 0.55rem 0.8rem; border-radius: 14px; font-size: 0.9rem; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
+.chat-bubble.them { align-self: flex-start; background: #fff; border: 1px solid #e2e8f0; }
+.chat-bubble.me { align-self: flex-end; background: #dbeafe; border: 1px solid #bfdbfe; }
+.chat-bubble time { display: block; margin-top: 0.2rem; }
+.chat-reply { display: flex; flex-direction: column; gap: 0.5rem; }

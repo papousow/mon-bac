@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=22" />
+  <link rel="stylesheet" href="styles.css?v=23" />
   <link rel="icon" href="data:,">
 </head>
 <body>
@@ -237,7 +237,7 @@
         <ul>
           <li>Le Pass Annuel coûte 1 000 FCFA et reste valable 12 mois à partir de son activation, sur tous les appareils où vous êtes connecté à votre compte.</li>
           <li>Il donne accès aux corrigés et aux exercices corrigés disponibles sur MON BAC, y compris ceux ajoutés pendant les 12 mois.</li>
-          <li>Le paiement se fait par Mobile Money (Orange Money, Moov Money, Wave) ou par carte, selon les moyens proposés dans l'application. Les frais éventuels de l'opérateur restent à votre charge.</li>
+          <li>Le paiement se fait par Mobile Money (Orange Money, Wave) ou par carte, selon les moyens proposés dans l'application. Les frais éventuels de l'opérateur restent à votre charge.</li>
           <li>Le Pass est personnel et ne peut pas être transféré. Le prix peut changer, sans effet sur les Pass déjà payés.</li>
         </ul>
 
@@ -363,7 +363,7 @@
             ✉️ Messagerie<span id="msg-badge" class="msg-badge hidden" aria-label="messages non lus">0</span>
           </button>
           <button class="nav-btn admin-only hidden" data-view="admin" onclick="switchMainView('admin')">
-            🛡️ Tableau de Bord Admin
+            🛡️ Tableau de Bord Admin<span id="admin-nav-badge" class="msg-badge hidden" aria-label="à traiter">0</span>
           </button>
         </nav>
 
@@ -623,14 +623,23 @@
       <div class="section-header-row">
         <div>
           <h2>✉️ Messagerie</h2>
-          <p>MON BAC t'informe ici : paiement reçu, Pass activé, réponse de l'administration.</p>
+          <p>MON BAC t'informe ici : paiement reçu, Pass activé, réponse de l'administration. Tu peux aussi écrire à l'administration.</p>
         </div>
       </div>
+      <form id="msg-compose" class="msg-compose" onsubmit="sbStudentSendMessage(event)">
+        <label for="msg-text" class="field-label">✍️ Écrire à l'administration</label>
+        <textarea id="msg-text" maxlength="1000" rows="3" placeholder="Ta question ou ton problème : paiement, Pass, compte, sujet…" required></textarea>
+        <div class="msg-compose-row">
+          <span id="msg-count" class="msg-count">0 / 1000</span>
+          <button type="submit" id="msg-send" class="msg-send">Envoyer</button>
+        </div>
+      </form>
       <div id="messages-list" class="msg-list"></div>
     </main>
 
     <!-- Alerte « nouveau message » -->
     <button type="button" id="msg-toast" class="msg-toast hidden" onclick="sbOpenMessagesFromToast()"></button>
+    <button type="button" id="admin-toast" class="msg-toast hidden" onclick="sbAdminToastGo()"></button>
 
     <!-- ==================== VUE 4 : TABLEAU DE BORD ADMINISTRATEUR EXCLUSIF ==================== -->
     <main id="view-admin" class="container main-section hidden">
@@ -671,10 +680,27 @@
 
       <!-- Sous-onglets Admin -->
       <div class="admin-subtabs">
+        <button class="admin-subtab hidden" id="admintab-todo" data-admintab="todo" onclick="switchAdminTab('todo')">🔔 À traiter<span id="todo-badge" class="msg-badge hidden">0</span></button>
+        <button class="admin-subtab hidden" id="admintab-chat" data-admintab="chat" onclick="switchAdminTab('chat')">💬 Discussions<span id="chat-badge" class="msg-badge hidden">0</span></button>
         <button class="admin-subtab active" data-admintab="students" onclick="switchAdminTab('students')">👥 Base des Élèves Inscrits</button>
         <button class="admin-subtab" data-admintab="analytics" onclick="switchAdminTab('analytics')">📊 Statistiques par Série & Paiements</button>
         <button class="admin-subtab" data-admintab="content" onclick="switchAdminTab('content')">📝 Publier un Sujet / Exercice</button>
         <button class="admin-subtab" data-admintab="transactions" onclick="switchAdminTab('transactions')">💳 Journal des Paiements (1 000 F)</button>
+      </div>
+
+      <!-- Onglet Admin : À traiter (mode serveur) -->
+      <div id="admin-tab-todo" class="admin-panel hidden">
+        <p id="admin-live" class="admin-live"></p>
+        <h3 class="admin-h">💳 Demandes de Pass en attente</h3>
+        <div id="admin-todo-list" class="todo-list"></div>
+        <h3 class="admin-h">💬 Messages des candidats</h3>
+        <div id="admin-todo-chats" class="todo-list"></div>
+      </div>
+
+      <!-- Onglet Admin : Discussions (mode serveur) -->
+      <div id="admin-tab-chat" class="admin-panel hidden">
+        <div id="admin-chat-list" class="chat-list"></div>
+        <div id="admin-chat-thread" class="chat-thread hidden"></div>
       </div>
 
       <!-- Onglet Admin 1 : Liste des inscrits -->
@@ -960,15 +986,11 @@
           <div class="payment-methods-grid">
             <label class="pay-method selected">
               <input type="radio" name="pay_operator" value="Orange Money Mali" checked />
-              <img class="pay-logo" src="logos/orange-money.png?v=22" alt="" width="112" height="31" /><span>Orange Money</span>
-            </label>
-            <label class="pay-method">
-              <input type="radio" name="pay_operator" value="Moov Money Mali" />
-              <img class="pay-logo" src="logos/moov.png?v=22" alt="" width="52" height="32" /><span>Moov Money</span>
+              <img class="pay-logo" src="logos/orange-money.png?v=23" alt="" width="112" height="31" /><span>Orange Money</span>
             </label>
             <label class="pay-method">
               <input type="radio" name="pay_operator" value="Wave Mali" />
-              <img class="pay-logo" src="logos/wave.png?v=22" alt="" width="36" height="36" /><span>Wave</span>
+              <img class="pay-logo" src="logos/wave.png?v=23" alt="" width="36" height="36" /><span>Wave</span>
             </label>
             <label class="pay-method">
               <input type="radio" name="pay_operator" value="Carte Bancaire" />
@@ -1007,9 +1029,9 @@
     </div>
   </div>
 
-  <script src="data.js?v=22"></script>
-  <script src="config.js?v=22"></script>
-  <script src="supabase.js?v=22"></script>
-  <script src="app.js?v=22"></script>
+  <script src="data.js?v=23"></script>
+  <script src="config.js?v=23"></script>
+  <script src="supabase.js?v=23"></script>
+  <script src="app.js?v=23"></script>
 </body>
 </html>

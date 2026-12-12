@@ -253,6 +253,7 @@ async function sbSignOut() {
   sbClearSession();
   sbUrlCache.clear();
   allAnnales = []; allExercises = []; allStudents = []; allTransactions = []; SB.messages = [];
+  sbStopAdminWatch();
   if (s) { try { await sbRaw("/auth/v1/logout", { method: "POST", token: s.access_token }); } catch (e) { /* déjà déconnecté */ } }
 }
 
@@ -379,6 +380,7 @@ async function sbLoadAdminData() {
     payerPhone: p.payer_phone || "",
     amount: p.amount_cfa,
     date: sbFmtDate(p.paid_at || p.created_at),
+    createdAt: p.created_at,
     status: label[p.status] || p.status,
     rawStatus: p.status
   }));
@@ -405,6 +407,7 @@ async function sbEnterApp() {
   resetAuthForms();
   enterApp();
   sbStartMessages();
+  sbStartAdminWatch();
 }
 
 // Quand le pass change (activé par l'admin, expiré, compte suspendu), l'écran se met à jour sans nouvelle connexion.
@@ -596,7 +599,9 @@ async function sbProcessPayment(e) {
 
 async function sbAdminReload() {
   await sbLoadAdminData();
+  SB_ADMIN.pending = allTransactions.filter(t => t.rawStatus === "pending");
   renderAdminDashboard();
+  sbAdminBadges();
 }
 const sbPassEnd = () => new Date(Date.now() + SB_YEAR_MS).toISOString();
 
@@ -658,14 +663,28 @@ function sbStartMessages() {
   SB.messages = [];
   sbMsgBadge();
   sbLoadMessages(true).catch(() => {});
-  if (!sbMsgTimer) sbMsgTimer = setInterval(() => { if (document.visibilityState === "visible") sbRefreshAccess(false); }, 60000);
+  // Messagerie ouverte : on regarde toutes les 10 s (réponse de l'administration). Sinon, une fois par minute.
+  if (!sbMsgTimer) sbMsgTimer = setInterval(() => {
+    if (document.visibilityState !== "visible" || !currentUser || currentUser.isAdmin) return;
+    const v = document.getElementById("view-messages");
+    if (v && !v.classList.contains("hidden")) { sbLoadMessages().catch(() => {}); return; }
+    if (Date.now() - (SB.lastPoll || 0) >= 60000) { SB.lastPoll = Date.now(); sbRefreshAccess(false); }
+  }, 10000);
+  const ta = document.getElementById("msg-text");
+  if (ta && !ta.dataset.bound) {
+    ta.dataset.bound = "1";
+    ta.addEventListener("input", () => { const c = document.getElementById("msg-count"); if (c) c.textContent = ta.value.length + " / 1000"; });
+  }
 }
+
+// Un message écrit par l'élève ne compte jamais comme « non lu » pour lui.
+const sbIsUnread = m => !m.read_at && m.sender !== "student";
 
 async function sbLoadMessages(first) {
   if (!SB.on || !SB.session || !currentUser || currentUser.isAdmin) return;
-  const rows = await sbGet("messages", `select=id,kind,title,body,created_at,read_at&user_id=eq.${currentUser.id}&order=created_at.desc&limit=50`);
+  const rows = await sbGet("messages", `select=id,kind,sender,title,body,created_at,read_at&user_id=eq.${currentUser.id}&order=created_at.desc&limit=50`);
   const known = new Set((SB.messages || []).map(m => m.id));
-  const fresh = rows.filter(m => !m.read_at && !known.has(m.id));
+  const fresh = rows.filter(m => sbIsUnread(m) && !known.has(m.id));
   SB.messages = rows;
   sbMsgBadge();
   const view = document.getElementById("view-messages");
@@ -677,7 +696,7 @@ async function sbLoadMessages(first) {
 function sbMsgBadge() {
   const b = document.getElementById("msg-badge");
   if (!b) return;
-  const n = (SB.messages || []).filter(m => !m.read_at).length;
+  const n = (SB.messages || []).filter(sbIsUnread).length;
   b.textContent = n > 9 ? "9+" : String(n);
   b.classList.toggle("hidden", n === 0);
 }
@@ -694,17 +713,17 @@ function sbRenderMessages() {
   if (!box) return;
   const list = SB.messages || [];
   if (!list.length) {
-    box.innerHTML = `<div class="msg-empty">Aucun message pour le moment. Quand ton Pass sera activé, tu en seras prévenu ici.</div>`;
+    box.innerHTML = `<div class="msg-empty">Aucun message pour le moment. Quand ton Pass sera activé, tu en seras prévenu ici. Tu peux aussi écrire à l'administration ci-dessus.</div>`;
     return;
   }
   // Les messages arrivés depuis la dernière ouverture restent surlignés tant que la Messagerie est affichée.
   const hi = SB.highlight || (SB.highlight = new Set());
-  list.forEach(m => { if (!m.read_at) hi.add(m.id); });
+  list.forEach(m => { if (sbIsUnread(m)) hi.add(m.id); });
   box.innerHTML = list.map(m => `
-    <article class="msg-card${hi.has(m.id) ? " unread" : ""}">
-      <div class="msg-ico" aria-hidden="true">${SB_MSG_ICON[m.kind] || "✉️"}</div>
+    <article class="msg-card${m.sender === "student" ? " mine" : (hi.has(m.id) ? " unread" : "")}">
+      <div class="msg-ico" aria-hidden="true">${m.sender === "student" ? "🙂" : (SB_MSG_ICON[m.kind] || "✉️")}</div>
       <div class="msg-main">
-        <div class="msg-head"><strong>${esc(m.title)}</strong><time>${esc(sbMsgDate(m.created_at))}</time></div>
+        <div class="msg-head"><strong>${m.sender === "student" ? "Toi, à l'administration" : esc(m.title)}</strong><time>${esc(sbMsgDate(m.created_at))}</time></div>
         <p>${esc(m.body)}</p>
       </div>
     </article>`).join("");
@@ -713,11 +732,11 @@ function sbRenderMessages() {
 
 // Ouvrir la messagerie marque les messages comme lus ; ceux qui viennent d'arriver restent surlignés pendant cet affichage.
 async function sbMarkMessagesRead() {
-  const unread = (SB.messages || []).filter(m => !m.read_at);
+  const unread = (SB.messages || []).filter(sbIsUnread);
   if (!unread.length || !currentUser) return;
   const now = new Date().toISOString();
   try {
-    await sbPatch("messages", `user_id=eq.${currentUser.id}&read_at=is.null`, { read_at: now });
+    await sbPatch("messages", `user_id=eq.${currentUser.id}&read_at=is.null&sender=neq.student`, { read_at: now });
     unread.forEach(m => { m.read_at = now; });
     sbMsgBadge();
   } catch (e) { /* on réessaiera à la prochaine ouverture */ }
@@ -737,15 +756,277 @@ function sbOpenMessagesFromToast() {
   switchMainView("messages");
 }
 
+// Élève : écrire à l'administration.
+async function sbStudentSendMessage(e) {
+  e.preventDefault();
+  if (!SB.on || !currentUser || currentUser.isAdmin) return;
+  const ta = document.getElementById("msg-text");
+  const btn = document.getElementById("msg-send");
+  const body = ta.value.trim();
+  if (!body) return;
+  btn.disabled = true;
+  btn.textContent = "Envoi…";
+  try {
+    await sbInsert("messages", { user_id: currentUser.id, kind: "info", sender: "student", title: "Message du candidat", body: body.slice(0, 1000) });
+    ta.value = "";
+    const c = document.getElementById("msg-count"); if (c) c.textContent = "0 / 1000";
+    await sbLoadMessages();
+  } catch (err) {
+    alert(/trop de messages/i.test(String(err && err.message)) ? "Tu as envoyé beaucoup de messages. Réessaie dans un moment." : sbAuthMessage(err));
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Envoyer";
+  }
+}
+
 // Admin : écrire à un élève depuis sa fiche.
 async function sbAdminSendMessage(userId) {
   const box = document.getElementById("admin-msg-text");
   const body = box ? box.value.trim() : "";
   if (!body) { alert("Écris d'abord ton message."); return; }
   try {
-    await sbInsert("messages", { user_id: userId, kind: "info", title: "Message de MON BAC", body: body.slice(0, 1000) });
+    await sbInsert("messages", { user_id: userId, kind: "info", sender: "admin", title: "Message de MON BAC", body: body.slice(0, 1000) });
     box.value = "";
     alert("Message envoyé. L'élève le verra dans sa Messagerie.");
+  } catch (err) { alert(sbAuthMessage(err)); }
+}
+
+
+// ---------- Admin : alertes en direct, demandes à traiter, discussions ----------
+// Tant que l'espace admin est ouvert, le site vérifie toutes les 10 secondes : demandes de Pass en attente et messages non lus.
+const SB_ADMIN = { timer: null, seenPay: new Set(), seenMsg: new Set(), first: true, busy: false, pending: [], unread: [], rows: [], openUser: null, lastCheck: null, baseTitle: "", toastTimer: null, toastGo: "todo" };
+const sbById = id => document.getElementById(id);
+const sbStudentName = id => { const s = allStudents.find(x => x.id === id); return s ? s.name : "Candidat"; };
+
+function sbAgo(iso) {
+  const t = Date.parse(iso);
+  if (isNaN(t)) return "";
+  const m = Math.max(0, Math.floor((Date.now() - t) / 60000));
+  if (m < 1) return "à l'instant";
+  if (m < 60) return `il y a ${m} min`;
+  if (m < 1440) return `il y a ${Math.floor(m / 60)} h`;
+  return `il y a ${Math.floor(m / 1440)} j`;
+}
+
+function sbBeep() {
+  try {
+    const A = window.AudioContext || window.webkitAudioContext;
+    if (!A) return;
+    const ac = SB_ADMIN.ac || (SB_ADMIN.ac = new A());
+    if (ac.state === "suspended") ac.resume();
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.frequency.value = 880; g.gain.value = 0.08;
+    o.connect(g); g.connect(ac.destination);
+    o.start(); o.stop(ac.currentTime + 0.18);
+  } catch (e) { /* pas de son possible sur cet appareil */ }
+}
+
+function sbStartAdminWatch() {
+  const adm = !!(SB.on && currentUser && currentUser.isAdmin);
+  ["admintab-todo", "admintab-chat"].forEach(id => { const b = sbById(id); if (b) b.classList.toggle("hidden", !adm); });
+  if (!adm) return;
+  SB_ADMIN.baseTitle = document.title.replace(/^\(\d+\)\s*/, "");
+  SB_ADMIN.seenPay = new Set(); SB_ADMIN.seenMsg = new Set(); SB_ADMIN.first = true; SB_ADMIN.openUser = null; SB_ADMIN.rows = [];
+  switchAdminTab("todo");
+  sbAdminPoll();
+  if (!SB_ADMIN.timer) {
+    SB_ADMIN.timer = setInterval(() => { if (document.visibilityState === "visible") sbAdminPoll(); }, 10000);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") sbAdminPoll(); });
+  }
+}
+
+function sbStopAdminWatch() {
+  clearInterval(SB_ADMIN.timer); SB_ADMIN.timer = null;
+  SB_ADMIN.pending = []; SB_ADMIN.unread = []; SB_ADMIN.rows = []; SB_ADMIN.openUser = null;
+  if (SB_ADMIN.baseTitle) document.title = SB_ADMIN.baseTitle;
+  ["todo-badge", "chat-badge", "admin-nav-badge"].forEach(id => { const b = sbById(id); if (b) b.classList.add("hidden"); });
+  const t = sbById("admin-toast"); if (t) t.classList.add("hidden");
+}
+
+async function sbAdminPoll() {
+  if (!SB.on || !SB.session || !currentUser || !currentUser.isAdmin || SB_ADMIN.busy) return;
+  SB_ADMIN.busy = true;
+  try {
+    const [pend, unread] = await Promise.all([
+      sbGet("payments", "select=id,user_id,operator,payer_phone,created_at&status=eq.pending&order=created_at.desc&limit=100"),
+      sbGet("messages", "select=id,user_id,body,created_at&sender=eq.student&read_at=is.null&order=created_at.desc&limit=200")
+    ]);
+    if (!currentUser || !currentUser.isAdmin) return;
+    const first = SB_ADMIN.first; SB_ADMIN.first = false;
+    const newPay = pend.filter(p => !SB_ADMIN.seenPay.has(p.id));
+    const newMsg = unread.filter(m => !SB_ADMIN.seenMsg.has(m.id));
+    newPay.forEach(p => SB_ADMIN.seenPay.add(p.id)); newMsg.forEach(m => SB_ADMIN.seenMsg.add(m.id));
+    SB_ADMIN.pending = pend; SB_ADMIN.unread = unread; SB_ADMIN.lastCheck = new Date();
+    const known = new Set(allTransactions.filter(t => t.rawStatus === "pending").map(t => t.id));
+    const same = pend.length === known.size && pend.every(p => known.has(p.id));
+    const unknownUser = newMsg.some(m => !allStudents.some(s => s.id === m.user_id));
+    if (!same || newPay.length || unknownUser) { await sbLoadAdminData(); renderAdminDashboard(); }
+    else sbRenderAdminTodo();
+    sbAdminBadges();
+    if (!first && (newPay.length || newMsg.length)) {
+      const a = newPay[0], b = newMsg[0];
+      const txt = a ? `💳 Nouvelle demande de Pass : ${sbStudentName(a.user_id)} (${a.operator || "paiement"})${newPay.length > 1 ? ` + ${newPay.length - 1}` : ""}`
+                    : `💬 Nouveau message de ${sbStudentName(b.user_id)}${newMsg.length > 1 ? ` (+${newMsg.length - 1})` : ""}`;
+      sbAdminToast(txt, a ? "todo" : "chat");
+      sbBeep();
+    }
+    const cp = sbById("admin-tab-chat");
+    if (cp && !cp.classList.contains("hidden")) await sbAdminRefreshChats();
+  } catch (e) { /* réseau coupé : on réessaie dans 10 s */ }
+  finally { SB_ADMIN.busy = false; }
+}
+
+function sbAdminBadges() {
+  const np = SB_ADMIN.pending.length, nm = SB_ADMIN.unread.length;
+  const set = (id, n) => { const b = sbById(id); if (!b) return; b.textContent = n > 99 ? "99+" : String(n); b.classList.toggle("hidden", n === 0); };
+  set("todo-badge", np); set("chat-badge", nm); set("admin-nav-badge", np + nm);
+  if (SB_ADMIN.baseTitle) document.title = (np + nm > 0 ? `(${np + nm}) ` : "") + SB_ADMIN.baseTitle;
+}
+
+function sbAdminToast(text, go) {
+  const t = sbById("admin-toast");
+  if (!t) return;
+  t.textContent = text + " — touche pour ouvrir";
+  t.dataset.go = go;
+  t.classList.remove("hidden");
+  clearTimeout(SB_ADMIN.toastTimer);
+  SB_ADMIN.toastTimer = setTimeout(() => t.classList.add("hidden"), 12000);
+}
+function sbAdminToastGo() {
+  const t = sbById("admin-toast");
+  const go = t ? (t.dataset.go || "todo") : "todo";
+  if (t) t.classList.add("hidden");
+  switchMainView("admin");
+  switchAdminTab(go);
+}
+
+// Rubrique « À traiter » : demandes de Pass en attente + résumé des messages non lus.
+function sbRenderAdminTodo() {
+  const live = sbById("admin-live"), box = sbById("admin-todo-list"), chats = sbById("admin-todo-chats");
+  if (!box || !chats) return;
+  const hh = SB_ADMIN.lastCheck ? SB_ADMIN.lastCheck.toTimeString().slice(0, 8) : "…";
+  if (live) live.textContent = `🟢 Surveillance active : le site vérifie toutes les 10 secondes (dernière vérification à ${hh}). Garde cette page ouverte pour être prévenu tout de suite d'une nouvelle demande.`;
+  const pend = allTransactions.filter(t => t.rawStatus === "pending");
+  box.innerHTML = pend.length ? pend.map(t => {
+    const st = allStudents.find(x => x.id === t.userId) || {};
+    const tel = String(t.payerPhone || "").replace(/[^0-9+]/g, "");
+    return `<article class="todo-card">
+      <div class="todo-top"><strong>${esc(t.studentName)}</strong><span class="todo-ago">${esc(sbAgo(t.createdAt))}</span></div>
+      <div class="todo-meta">
+        ${st.serie ? `<span class="tag-serie">${esc(st.serie)}</span> • ${esc(st.city || "Mali")}<br>` : ""}
+        Moyen : <strong>${esc(t.operator)}</strong> • Numéro payeur : ${tel ? `<a href="tel:${esc(tel)}">${esc(t.payerPhone)}</a>` : "—"}<br>
+        Montant : <strong>${Number(t.amount).toLocaleString("fr-FR")} FCFA</strong> • Réf. ${esc(t.ref)} • ${esc(t.date)}
+      </div>
+      <div class="todo-actions">
+        <button class="admin-btn-xs" data-id="${esc(t.id)}" onclick="sbAdminPayment(this.dataset.id, 'validate')">✅ Valider et activer le Pass</button>
+        <button class="admin-btn-xs text-danger" data-id="${esc(t.id)}" onclick="sbAdminPayment(this.dataset.id, 'refuse')">✕ Refuser</button>
+        <button class="admin-btn-xs" data-id="${esc(t.userId)}" onclick="sbAdminOpenChat(this.dataset.id)">💬 Écrire</button>
+      </div></article>`;
+  }).join("") : `<div class="todo-empty">Aucune demande en attente. Quand un candidat enverra une demande de Pass, elle apparaîtra ici.</div>`;
+  const byUser = new Map();
+  SB_ADMIN.unread.forEach(m => { const e = byUser.get(m.user_id) || { n: 0, last: m }; e.n++; byUser.set(m.user_id, e); });
+  chats.innerHTML = byUser.size ? [...byUser].map(([uid, e]) => `<article class="todo-card chat">
+      <div class="todo-top"><strong>${esc(sbStudentName(uid))}</strong><span class="todo-ago">${esc(sbAgo(e.last.created_at))}</span></div>
+      <div class="todo-meta">${e.n} message${e.n > 1 ? "s" : ""} non lu${e.n > 1 ? "s" : ""} : « ${esc(String(e.last.body).slice(0, 110))}${String(e.last.body).length > 110 ? "…" : ""} »</div>
+      <div class="todo-actions"><button class="admin-btn-xs" data-id="${esc(uid)}" onclick="sbAdminOpenChat(this.dataset.id)">💬 Lire et répondre</button></div></article>`).join("")
+    : `<div class="todo-empty">Aucun message non lu.</div>`;
+}
+
+// Rubrique « Discussions »
+async function sbAdminLoadThreads() {
+  SB_ADMIN.rows = await sbGet("messages", "select=id,user_id,sender,body,created_at,read_at&sender=in.(student,admin)&order=created_at.desc&limit=500");
+}
+
+async function sbAdminRefreshChats() {
+  await sbAdminLoadThreads();
+  sbRenderAdminChats();
+}
+
+function sbRenderAdminChats() {
+  const list = sbById("admin-chat-list"), th = sbById("admin-chat-thread");
+  if (!list || !th) return;
+  if (SB_ADMIN.openUser) {
+    list.classList.add("hidden"); th.classList.remove("hidden");
+    sbRenderThread();
+    return;
+  }
+  th.classList.add("hidden"); list.classList.remove("hidden");
+  const groups = new Map();
+  SB_ADMIN.rows.forEach(m => {
+    const g = groups.get(m.user_id) || { last: m, unread: 0 };
+    if (m.sender === "student" && !m.read_at) g.unread++;
+    groups.set(m.user_id, g);
+  });
+  list.innerHTML = groups.size ? [...groups].map(([uid, g]) => `
+    <button class="chat-row${g.unread ? " unread" : ""}" data-id="${esc(uid)}" onclick="sbAdminOpenChat(this.dataset.id)">
+      <div class="chat-row-top"><strong>${esc(sbStudentName(uid))}${g.unread ? ` <span class="msg-badge">${g.unread}</span>` : ""}</strong><time>${esc(sbMsgDate(g.last.created_at))}</time></div>
+      <p>${g.last.sender === "admin" ? "Toi : " : ""}${esc(g.last.body)}</p>
+    </button>`).join("") : `<div class="todo-empty">Aucune discussion pour le moment. Quand un candidat écrira à l'administration, sa discussion apparaîtra ici.</div>`;
+}
+
+function sbRenderThread() {
+  const th = sbById("admin-chat-thread");
+  const uid = SB_ADMIN.openUser;
+  const s = allStudents.find(x => x.id === uid) || {};
+  const msgs = SB_ADMIN.rows.filter(m => m.user_id === uid).slice().reverse();
+  if (!sbById("admin-thread-msgs")) {
+    th.innerHTML = `<div class="chat-thread-head">
+        <button class="admin-btn-xs" onclick="sbAdminCloseChat()">← Retour</button>
+        <strong>${esc(s.name || "Candidat")}</strong>
+        <span>${s.serie ? `<span class="tag-serie">${esc(s.serie)}</span> • ` : ""}${s.hasPass ? "Pass actif" : "Sans Pass"}</span>
+      </div>
+      <div id="admin-thread-msgs" class="chat-msgs"></div>
+      <div class="chat-reply">
+        <textarea id="admin-reply-text" maxlength="1000" rows="3" placeholder="Ta réponse au candidat…"></textarea>
+        <button class="msg-send" onclick="sbAdminReply()">Envoyer</button>
+      </div>`;
+  }
+  const box = sbById("admin-thread-msgs");
+  const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+  box.innerHTML = msgs.map(m => `<div class="chat-bubble ${m.sender === "admin" ? "me" : "them"}">${esc(m.body)}<time>${esc(sbMsgDate(m.created_at))}</time></div>`).join("")
+    || `<div class="todo-empty">Pas encore de message. Écris le premier ci-dessous.</div>`;
+  if (atBottom) box.scrollTop = box.scrollHeight;
+  sbAdminMarkRead(uid);
+}
+
+async function sbAdminMarkRead(uid) {
+  const unread = SB_ADMIN.rows.filter(m => m.user_id === uid && m.sender === "student" && !m.read_at);
+  if (!unread.length) return;
+  const now = new Date().toISOString();
+  try {
+    await sbPatch("messages", `user_id=eq.${uid}&sender=eq.student&read_at=is.null`, { read_at: now });
+    unread.forEach(m => { m.read_at = now; });
+    SB_ADMIN.unread = SB_ADMIN.unread.filter(m => m.user_id !== uid);
+    sbAdminBadges(); sbRenderAdminTodo();
+  } catch (e) { /* on réessaiera */ }
+}
+
+async function sbAdminOpenChat(uid) {
+  SB_ADMIN.openUser = uid;
+  const th = sbById("admin-chat-thread"); if (th) th.innerHTML = "";
+  switchMainView("admin");
+  switchAdminTab("chat");
+  try { await sbAdminLoadThreads(); } catch (e) { alert(sbAuthMessage(e)); }
+  sbRenderAdminChats();
+}
+
+function sbAdminCloseChat() {
+  SB_ADMIN.openUser = null;
+  const th = sbById("admin-chat-thread"); if (th) th.innerHTML = "";
+  sbRenderAdminChats();
+}
+
+async function sbAdminReply() {
+  const ta = sbById("admin-reply-text");
+  const body = ta ? ta.value.trim() : "";
+  const uid = SB_ADMIN.openUser;
+  if (!body || !uid) return;
+  try {
+    await sbInsert("messages", { user_id: uid, kind: "info", sender: "admin", title: "Message de MON BAC", body: body.slice(0, 1000) });
+    ta.value = "";
+    await sbAdminLoadThreads();
+    sbRenderThread();
+    const box = sbById("admin-thread-msgs"); if (box) box.scrollTop = box.scrollHeight;
   } catch (err) { alert(sbAuthMessage(err)); }
 }
 

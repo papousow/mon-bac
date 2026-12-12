@@ -1920,12 +1920,15 @@ function renderAdminDashboard() {
   renderAdminAnalytics();
   renderAdminTransactions();
   renderAdminCustomList();
+  if (SB.on && typeof sbRenderAdminTodo === "function") sbRenderAdminTodo();
 }
 
 function switchAdminTab(tabName) {
   document.querySelectorAll(".admin-subtab").forEach(b => b.classList.toggle("active", b.dataset.admintab === tabName));
   document.querySelectorAll(".admin-panel").forEach(p => p.classList.add("hidden"));
   document.getElementById("admin-tab-" + tabName).classList.remove("hidden");
+  if (SB.on && tabName === "chat" && typeof sbAdminRefreshChats === "function") sbAdminRefreshChats().catch(() => {});
+  if (SB.on && tabName === "todo" && typeof sbRenderAdminTodo === "function") sbRenderAdminTodo();
 }
 
 function renderAdminStudents() {
@@ -2038,7 +2041,7 @@ function renderAdminAnalytics() {
     `;
   }).join("");
 
-  const operators = ["Orange Money Mali", "Wave Mali", "Moov Money Mali", "Carte Bancaire"];
+  const operators = ["Orange Money Mali", "Wave Mali", "Carte Bancaire"];
   const paidTotal = Math.max(allTransactions.length, 1);
   document.getElementById("chart-operators-bars").innerHTML = operators.map(op => {
     const count = allTransactions.filter(t => t.operator === op).length;
