@@ -2063,3 +2063,32 @@ a.btn-as-link {
   .kpi-value { font-size: 1.5rem; }
   .kpi-trend { font-size: 0.72rem; line-height: 1.3; }
 }
+
+/* ===== Messagerie (mode serveur) ===== */
+.msg-badge {
+  display: inline-block; min-width: 1.25rem; margin-left: 0.4rem; padding: 0 0.4rem;
+  border-radius: 999px; background: #f59e0b; color: #fff;
+  font-size: 0.72rem; font-weight: 800; line-height: 1.25rem; text-align: center;
+}
+.msg-list { display: flex; flex-direction: column; gap: 0.7rem; max-width: 760px; }
+.msg-card {
+  display: flex; gap: 0.85rem; background: #fff; border: 1px solid #e2e8f0;
+  border-radius: 14px; padding: 0.95rem 1rem;
+}
+.msg-card.unread { border-color: #f59e0b; background: #fffbeb; }
+.msg-ico { font-size: 1.5rem; line-height: 1.2; }
+.msg-main { flex: 1; min-width: 0; }
+.msg-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; }
+.msg-head strong { color: #064e3b; }
+.msg-head time { color: #64748b; font-size: 0.78rem; }
+.msg-main p { margin: 0.35rem 0 0; line-height: 1.55; color: #334155; overflow-wrap: anywhere; }
+.msg-empty { padding: 1.4rem; text-align: center; color: #64748b; background: #fff; border: 1px dashed #cbd5e1; border-radius: 14px; }
+.msg-toast {
+  position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%);
+  max-width: calc(100vw - 2rem); padding: 0.8rem 1.1rem; border: 0; border-radius: 12px;
+  background: #064e3b; color: #fff; font: inherit; font-weight: 600; font-size: 0.9rem;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3); cursor: pointer; z-index: 9999;
+}
+.msg-toast.hidden { display: none; }
+.admin-msg-box { margin-top: 1rem; padding-top: 0.9rem; border-top: 1px solid #e2e8f0; display: flex; flex-direction: column; gap: 0.5rem; }
+.admin-msg-box textarea { width: 100%; padding: 0.6rem 0.7rem; border: 1px solid #cbd5e1; border-radius: 10px; font: inherit; resize: vertical; }

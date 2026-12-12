@@ -1,7 +1,7 @@
 // ==================== MON BAC ⇄ SUPABASE ====================
 // Comptes, pass, catalogue, corrigés et fichiers privés. Aucune bibliothèque externe : seulement fetch.
 // Tout ce fichier ne sert que si config.js dit « enabled: true » ; sinon MON BAC reste en mode hors ligne.
-const SB = { configured: false, on: false, url: "", key: "", session: null, me: null, recovery: null, lastCheck: 0 };
+const SB = { configured: false, on: false, url: "", key: "", session: null, me: null, recovery: null, lastCheck: 0, messages: [] };
 (function () {
   const c = typeof SUPABASE_CONFIG !== "undefined" ? SUPABASE_CONFIG : {};
   SB.url = String(c.url || "").replace(/\/+$/, "");
@@ -252,7 +252,7 @@ async function sbSignOut() {
   const s = SB.session;
   sbClearSession();
   sbUrlCache.clear();
-  allAnnales = []; allExercises = []; allStudents = []; allTransactions = [];
+  allAnnales = []; allExercises = []; allStudents = []; allTransactions = []; SB.messages = [];
   if (s) { try { await sbRaw("/auth/v1/logout", { method: "POST", token: s.access_token }); } catch (e) { /* déjà déconnecté */ } }
 }
 
@@ -404,6 +404,7 @@ async function sbEnterApp() {
   SB.lastCheck = Date.now();
   resetAuthForms();
   enterApp();
+  sbStartMessages();
 }
 
 // Quand le pass change (activé par l'admin, expiré, compte suspendu), l'écran se met à jour sans nouvelle connexion.
@@ -411,6 +412,7 @@ async function sbRefreshAccess(force) {
   if (!SB.on || !SB.session || !currentUser || currentUser.isAdmin) return;
   if (!force && Date.now() - SB.lastCheck < 20000) return;
   SB.lastCheck = Date.now();
+  sbLoadMessages().catch(() => {});
   let me;
   try { me = await sbLoadMe(); } catch (e) { return; }
   if (me.suspended) { logoutUser(); showAuthAlert("Ce compte a été suspendu par l'administration MON BAC."); return; }
@@ -477,7 +479,7 @@ function sbApplyUi() {
     const p = document.createElement("p");
     p.id = "pay-sb-hint";
     p.className = "form-hint";
-    p.textContent = "1) Envoie 1 000 FCFA par Orange Money, Moov Money ou Wave. Le numéro de paiement t'est donné sur WhatsApp au " + wa + ". 2) Entre ci-dessous le numéro avec lequel tu as payé. 3) L'administration vérifie ton paiement et active ton Pass, en général dans la journée.";
+    p.textContent = "1) Envoie 1 000 FCFA par Orange Money, Moov Money ou Wave. Le numéro de paiement t'est donné sur WhatsApp au " + wa + ". 2) Entre ci-dessous le numéro avec lequel tu as payé. 3) L'administration vérifie ton paiement et active ton Pass, en général dans la journée : tu es prévenu dans l'onglet Messagerie.";
     phone.closest(".form-group").insertAdjacentElement("beforebegin", p);
   }
 }
@@ -540,11 +542,12 @@ async function sbProcessPayment(e) {
     const rows = await sbInsert("payments", { user_id: currentUser.id, provider: "manuel", operator, payer_phone: phone, amount_cfa: 1000, status: "pending" }, { returning: true });
     const pay = Array.isArray(rows) ? rows[0] : rows;
     currentUser.pendingPayment = true;
+    sbLoadMessages().catch(() => {});
     const ref = "TX-" + String(pay.id).slice(0, 8).toUpperCase();
     const view = document.getElementById("payment-receipt-view");
     view.querySelector(".receipt-check").textContent = "⏳";
     view.querySelector("h3").textContent = "Demande envoyée";
-    view.querySelector("p").textContent = "L'administration vérifie ton paiement et active ton Pass Annuel, en général dans la journée. Tu verras alors les corrigés sans rien faire de plus.";
+    view.querySelector("p").textContent = "L'administration vérifie ton paiement et active ton Pass Annuel, en général dans la journée. Tu seras prévenu dans l'onglet Messagerie, et les corrigés s'ouvriront sans rien faire de plus.";
     const digits = String((typeof CONTACT !== "undefined" && (CONTACT.whatsappDigits || CONTACT.whatsapp)) || "").replace(/\D/g, "");
     const msg = `Bonjour MON BAC, j'ai payé 1 000 FCFA pour le Pass Annuel. Nom : ${currentUser.name}. Opérateur : ${operator}. Numéro : ${phone}. Référence : ${ref}.`;
     document.getElementById("receipt-details").innerHTML = `
@@ -617,6 +620,110 @@ async function sbAdminPayment(id, action) {
       await sbPatch("payments", `id=eq.${id}`, { status: "failed" });
     }
     await sbAdminReload();
+  } catch (err) { alert(sbAuthMessage(err)); }
+}
+
+// ---------- Messagerie : l'élève est prévenu dans le site ----------
+// Les messages sont créés par la base (bienvenue, demande reçue, Pass activé ou arrêté, paiement refusé) ou par l'administration.
+let sbMsgTimer = null;
+let sbToastTimer = null;
+const SB_MSG_ICON = { bienvenue: "👋", pass: "👑", paiement: "💳", info: "✉️" };
+
+function sbStartMessages() {
+  const nav = document.getElementById("nav-messages");
+  if (!SB.on || !currentUser || currentUser.isAdmin) { if (nav) nav.classList.add("hidden"); return; }
+  if (nav) nav.classList.remove("hidden");
+  SB.messages = [];
+  sbMsgBadge();
+  sbLoadMessages(true).catch(() => {});
+  if (!sbMsgTimer) sbMsgTimer = setInterval(() => { if (document.visibilityState === "visible") sbRefreshAccess(false); }, 60000);
+}
+
+async function sbLoadMessages(first) {
+  if (!SB.on || !SB.session || !currentUser || currentUser.isAdmin) return;
+  const rows = await sbGet("messages", `select=id,kind,title,body,created_at,read_at&user_id=eq.${currentUser.id}&order=created_at.desc&limit=50`);
+  const known = new Set((SB.messages || []).map(m => m.id));
+  const fresh = rows.filter(m => !m.read_at && !known.has(m.id));
+  SB.messages = rows;
+  sbMsgBadge();
+  const view = document.getElementById("view-messages");
+  const viewing = !!view && !view.classList.contains("hidden");
+  if (viewing) sbRenderMessages();
+  else if (!first && fresh.length) sbMsgToast(fresh[0]);
+}
+
+function sbMsgBadge() {
+  const b = document.getElementById("msg-badge");
+  if (!b) return;
+  const n = (SB.messages || []).filter(m => !m.read_at).length;
+  b.textContent = n > 9 ? "9+" : String(n);
+  b.classList.toggle("hidden", n === 0);
+}
+
+function sbMsgDate(iso) {
+  const d = new Date(iso);
+  if (isNaN(d)) return "";
+  const p = n => String(n).padStart(2, "0");
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+function sbRenderMessages() {
+  const box = document.getElementById("messages-list");
+  if (!box) return;
+  const list = SB.messages || [];
+  if (!list.length) {
+    box.innerHTML = `<div class="msg-empty">Aucun message pour le moment. Quand ton Pass sera activé, tu en seras prévenu ici.</div>`;
+    return;
+  }
+  // Les messages arrivés depuis la dernière ouverture restent surlignés tant que la Messagerie est affichée.
+  const hi = SB.highlight || (SB.highlight = new Set());
+  list.forEach(m => { if (!m.read_at) hi.add(m.id); });
+  box.innerHTML = list.map(m => `
+    <article class="msg-card${hi.has(m.id) ? " unread" : ""}">
+      <div class="msg-ico" aria-hidden="true">${SB_MSG_ICON[m.kind] || "✉️"}</div>
+      <div class="msg-main">
+        <div class="msg-head"><strong>${esc(m.title)}</strong><time>${esc(sbMsgDate(m.created_at))}</time></div>
+        <p>${esc(m.body)}</p>
+      </div>
+    </article>`).join("");
+  sbMarkMessagesRead();
+}
+
+// Ouvrir la messagerie marque les messages comme lus ; ceux qui viennent d'arriver restent surlignés pendant cet affichage.
+async function sbMarkMessagesRead() {
+  const unread = (SB.messages || []).filter(m => !m.read_at);
+  if (!unread.length || !currentUser) return;
+  const now = new Date().toISOString();
+  try {
+    await sbPatch("messages", `user_id=eq.${currentUser.id}&read_at=is.null`, { read_at: now });
+    unread.forEach(m => { m.read_at = now; });
+    sbMsgBadge();
+  } catch (e) { /* on réessaiera à la prochaine ouverture */ }
+}
+
+function sbMsgToast(m) {
+  const t = document.getElementById("msg-toast");
+  if (!t) return;
+  t.textContent = "✉️ " + m.title + " — touche pour lire";
+  t.classList.remove("hidden");
+  clearTimeout(sbToastTimer);
+  sbToastTimer = setTimeout(() => t.classList.add("hidden"), 8000);
+}
+function sbOpenMessagesFromToast() {
+  const t = document.getElementById("msg-toast");
+  if (t) t.classList.add("hidden");
+  switchMainView("messages");
+}
+
+// Admin : écrire à un élève depuis sa fiche.
+async function sbAdminSendMessage(userId) {
+  const box = document.getElementById("admin-msg-text");
+  const body = box ? box.value.trim() : "";
+  if (!body) { alert("Écris d'abord ton message."); return; }
+  try {
+    await sbInsert("messages", { user_id: userId, kind: "info", title: "Message de MON BAC", body: body.slice(0, 1000) });
+    box.value = "";
+    alert("Message envoyé. L'élève le verra dans sa Messagerie.");
   } catch (err) { alert(sbAuthMessage(err)); }
 }
 

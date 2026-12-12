@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20" />
+  <link rel="stylesheet" href="styles.css?v=21" />
   <link rel="icon" href="data:,">
 </head>
 <body>
@@ -71,7 +71,7 @@
           <div class="logo-mark">MB</div>
           <div>
             <h2>MON BAC</h2>
-            <p>Espace Candidat & Administration</p>
+            <p>Espace Candidats</p>
           </div>
         </div>
 
@@ -359,6 +359,9 @@
           <button class="nav-btn" data-view="favorites" onclick="switchMainView('favorites')">
             ⭐ Mes Révisions (<span id="fav-count">0</span>)
           </button>
+          <button class="nav-btn hidden" id="nav-messages" data-view="messages" onclick="switchMainView('messages')">
+            ✉️ Messagerie<span id="msg-badge" class="msg-badge hidden" aria-label="messages non lus">0</span>
+          </button>
           <button class="nav-btn admin-only hidden" data-view="admin" onclick="switchMainView('admin')">
             🛡️ Tableau de Bord Admin
           </button>
@@ -614,6 +617,20 @@
       </div>
       <div id="favorites-grid" class="cards-grid"></div>
     </main>
+
+    <!-- ==================== VUE : MESSAGERIE (mode serveur) ==================== -->
+    <main id="view-messages" class="container main-section hidden">
+      <div class="section-header-row">
+        <div>
+          <h2>✉️ Messagerie</h2>
+          <p>MON BAC t'informe ici : paiement reçu, Pass activé, réponse de l'administration.</p>
+        </div>
+      </div>
+      <div id="messages-list" class="msg-list"></div>
+    </main>
+
+    <!-- Alerte « nouveau message » -->
+    <button type="button" id="msg-toast" class="msg-toast hidden" onclick="sbOpenMessagesFromToast()"></button>
 
     <!-- ==================== VUE 4 : TABLEAU DE BORD ADMINISTRATEUR EXCLUSIF ==================== -->
     <main id="view-admin" class="container main-section hidden">
@@ -990,9 +1007,9 @@
     </div>
   </div>
 
-  <script src="data.js?v=20"></script>
-  <script src="config.js?v=20"></script>
-  <script src="supabase.js?v=20"></script>
-  <script src="app.js?v=20"></script>
+  <script src="data.js?v=21"></script>
+  <script src="config.js?v=21"></script>
+  <script src="supabase.js?v=21"></script>
+  <script src="app.js?v=21"></script>
 </body>
 </html>

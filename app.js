@@ -738,6 +738,8 @@ function switchMainView(viewName) {
 
   if (RUBRIQUES[viewName]) renderRubrique(viewName);
   if (viewName === "favorites") renderFavorites();
+  if (SB.on && viewName !== "messages") SB.highlight = null;
+  if (viewName === "messages" && SB.on) { sbRenderMessages(); sbLoadMessages().catch(() => {}); }
   if (viewName === "admin" && currentUser && currentUser.isAdmin) renderAdminDashboard();
 }
 
@@ -1992,6 +1994,12 @@ function viewStudentDetail(id) {
       <p><strong>Opérateur :</strong> ${esc(s.operator || "-")}</p>
       <p><strong>État du compte :</strong> ${esc(s.status)}</p>
     </div>
+    ${SB.on ? `
+    <div class="admin-msg-box">
+      <label for="admin-msg-text"><strong>Écrire à cet élève</strong> (il le lira dans sa Messagerie)</label>
+      <textarea id="admin-msg-text" maxlength="1000" rows="3" placeholder="Ex : Ton Pass est activé, bonne révision !"></textarea>
+      <button type="button" class="admin-btn-xs" data-id="${esc(s.id)}" onclick="sbAdminSendMessage(this.dataset.id)">✉️ Envoyer le message</button>
+    </div>` : ""}
   `;
   openModal("student-detail-modal");
 }
