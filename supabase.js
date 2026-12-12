@@ -475,13 +475,35 @@ function sbApplyUi() {
   if (pbtn) pbtn.textContent = "J'ai payé 1 000 FCFA : envoyer ma demande";
   const phone = $("pay-phone");
   if (phone && !$("pay-sb-hint")) {
-    const wa = (typeof CONTACT !== "undefined" && CONTACT.whatsapp) ? CONTACT.whatsapp : "MON BAC";
-    const p = document.createElement("p");
-    p.id = "pay-sb-hint";
-    p.className = "form-hint";
-    p.textContent = "1) Envoie 1 000 FCFA par Orange Money, Moov Money ou Wave. Le numéro de paiement t'est donné sur WhatsApp au " + wa + ". 2) Entre ci-dessous le numéro avec lequel tu as payé. 3) L'administration vérifie ton paiement et active ton Pass, en général dans la journée : tu es prévenu dans l'onglet Messagerie.";
-    phone.closest(".form-group").insertAdjacentElement("beforebegin", p);
+    const num = (typeof CONTACT !== "undefined" && (CONTACT.payNumber || CONTACT.whatsapp)) || "";
+    const box = document.createElement("div");
+    box.id = "pay-sb-hint";
+    box.className = "pay-number-box";
+    box.innerHTML = `<p class="pay-number-title">1) Envoie 1 000 FCFA par Mobile Money au numéro :</p>
+      <div class="pay-number-row"><strong id="pay-number">${esc(num)}</strong><button type="button" class="pay-copy" onclick="sbCopyPayNumber(this)">Copier</button></div>
+      <p class="pay-number-steps">2) Choisis ci-dessous le moyen utilisé et entre le numéro avec lequel tu as payé. 3) L'administration vérifie ton paiement et active ton Pass, en général dans la journée : tu es prévenu dans l'onglet Messagerie.</p>
+      <p class="pay-number-soon">Ce paiement par numéro est provisoire, en attendant un paiement sécurisé sur internet à travers un agrégateur agréé.</p>`;
+    const lab = document.querySelector("#form-payment .field-label");
+    if (lab) { lab.textContent = "Moyen utilisé pour payer :"; lab.insertAdjacentElement("beforebegin", box); }
+    else phone.closest(".form-group").insertAdjacentElement("beforebegin", box);
+    const lbl = phone.closest(".form-group").querySelector("label");
+    if (lbl) lbl.textContent = "Numéro avec lequel tu as payé (+223)";
   }
+}
+
+function sbCopyPayNumber(btn) {
+  const num = (document.getElementById("pay-number") || {}).textContent || "";
+  const done = () => { btn.textContent = "Copié ✓"; setTimeout(() => { btn.textContent = "Copier"; }, 2000); };
+  const fallback = () => {
+    const t = document.createElement("textarea");
+    t.value = num.replace(/\s/g, "");
+    t.style.position = "fixed"; t.style.opacity = "0";
+    document.body.appendChild(t); t.select();
+    try { document.execCommand("copy"); done(); } catch (e) {}
+    document.body.removeChild(t);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(num.replace(/\s/g, "")).then(done, fallback);
+  else fallback();
 }
 
 async function sbBoot() {

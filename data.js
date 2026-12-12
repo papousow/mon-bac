@@ -2,7 +2,7 @@
 // Changer TERMS_VERSION quand le texte des conditions (index.html, #terms-modal) change : tous les comptes devront les accepter à nouveau.
 const TERMS_VERSION = "2026-12-05";
 // Coordonnées affichées à l'article 13 des conditions. Renseigner l'une ou l'autre (laisser vide pour ne rien afficher).
-const CONTACT = { whatsapp: "+223 78 33 96 89", whatsappDigits: "22378339689", email: "businessshopfy78@gmail.com" };
+const CONTACT = { whatsapp: "+223 78 33 96 89", whatsappDigits: "22378339689", payNumber: "+223 78 33 96 89", email: "businessshopfy78@gmail.com" };
 
 // ==================== DONNÉES PÉDAGOGIQUES & BASE INITIALE MON BAC ====================
 
