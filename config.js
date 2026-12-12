@@ -1,0 +1,10 @@
+// ==================== CONNEXION À SUPABASE ====================
+// enabled: false  -> MON BAC fonctionne seul, sur l'appareil (mode hors ligne, comme avant).
+// enabled: true   -> comptes, pass, sujets et corrigés viennent de Supabase (serveur).
+// La clé « publishable » ci-dessous est faite pour être publique : elle ne donne accès qu'à ce que
+// les règles de sécurité de la base autorisent. Ne jamais écrire ici la clé « secret » ni « service_role ».
+const SUPABASE_CONFIG = {
+  enabled: true,
+  url: "https://fdnuxvtlixbmlxxsklgi.supabase.co",
+  key: "sb_publishable_4cGKA-NCHDSLHeR-UoYQQw_G6nlamIZ"
+};

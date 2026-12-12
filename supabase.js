@@ -1,0 +1,693 @@
+// ==================== MON BAC ⇄ SUPABASE ====================
+// Comptes, pass, catalogue, corrigés et fichiers privés. Aucune bibliothèque externe : seulement fetch.
+// Tout ce fichier ne sert que si config.js dit « enabled: true » ; sinon MON BAC reste en mode hors ligne.
+const SB = { configured: false, on: false, url: "", key: "", session: null, me: null, recovery: null, lastCheck: 0 };
+(function () {
+  const c = typeof SUPABASE_CONFIG !== "undefined" ? SUPABASE_CONFIG : {};
+  SB.url = String(c.url || "").replace(/\/+$/, "");
+  SB.key = String(c.key || "");
+  SB.configured = !!(SB.url && SB.key);
+  SB.on = SB.configured && c.enabled === true;
+})();
+
+const SB_SESSION_KEY = "monbac_sb_session";
+const SB_YEAR_MS = 365 * 24 * 3600 * 1000;
+
+// ---------- Session (gardée dans ce navigateur) ----------
+function sbLoadSession() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SB_SESSION_KEY) || "null");
+    return s && s.access_token && s.refresh_token && s.user ? s : null;
+  } catch (e) { return null; }
+}
+function sbSaveSession(tokenResponse) {
+  const t = tokenResponse;
+  const now = Math.floor(Date.now() / 1000);
+  SB.session = {
+    access_token: t.access_token,
+    refresh_token: t.refresh_token,
+    expires_at: t.expires_at || (now + (t.expires_in || 3600)),
+    user: t.user ? { id: t.user.id, email: t.user.email, user_metadata: t.user.user_metadata || {} } : (SB.session && SB.session.user)
+  };
+  try { localStorage.setItem(SB_SESSION_KEY, JSON.stringify(SB.session)); } catch (e) { /* stockage plein ou bloqué */ }
+}
+function sbClearSession() {
+  SB.session = null;
+  SB.me = null;
+  try { localStorage.removeItem(SB_SESSION_KEY); } catch (e) { /* rien */ }
+}
+
+// ---------- Appels réseau ----------
+function sbMsg(data) {
+  if (!data) return "";
+  if (typeof data === "string") return data;
+  return data.msg || data.message || data.error_description || (typeof data.error === "string" ? data.error : "") || "";
+}
+async function sbRaw(path, opt = {}) {
+  const headers = { apikey: SB.key, ...(opt.headers || {}) };
+  if (opt.token) headers.Authorization = "Bearer " + opt.token;
+  let body = opt.body;
+  if (body !== undefined && body !== null && typeof body === "object" && !(body instanceof Blob) && !(body instanceof ArrayBuffer)) {
+    headers["Content-Type"] = "application/json";
+    body = JSON.stringify(body);
+  }
+  let res;
+  try {
+    res = await fetch(SB.url + path, { method: opt.method || "GET", headers, body });
+  } catch (e) {
+    const err = new Error("Impossible de joindre MON BAC. Vérifie ta connexion Internet.");
+    err.network = true;
+    throw err;
+  }
+  const text = await res.text();
+  let data = null;
+  if (text) { try { data = JSON.parse(text); } catch (e) { data = text; } }
+  if (!res.ok) {
+    const err = new Error(sbMsg(data) || ("Erreur " + res.status));
+    err.status = res.status;
+    err.data = data;
+    throw err;
+  }
+  return data;
+}
+
+let sbRefreshing = null;
+async function sbFresh() {
+  const s = SB.session;
+  if (!s) return;
+  if (s.expires_at - Math.floor(Date.now() / 1000) > 90) return;
+  if (!sbRefreshing) {
+    sbRefreshing = sbRaw("/auth/v1/token?grant_type=refresh_token", { method: "POST", body: { refresh_token: s.refresh_token } })
+      .then(t => { sbSaveSession(t); })
+      .catch(err => {
+        if (!err.network) { sbClearSession(); err.authExpired = true; }
+        throw err;
+      })
+      .finally(() => { sbRefreshing = null; });
+  }
+  await sbRefreshing;
+}
+async function sbApi(path, opt = {}) {
+  await sbFresh();
+  return sbRaw(path, { ...opt, token: SB.session ? SB.session.access_token : undefined });
+}
+
+// Lecture complète d'une table (par pages de 1000 lignes). L'appelant donne toujours un « order ».
+async function sbGetAll(table, qs) {
+  const out = [];
+  const step = 1000;
+  for (let from = 0; ; from += step) {
+    const rows = await sbApi(`/rest/v1/${table}?${qs}`, { headers: { "Range-Unit": "items", Range: `${from}-${from + step - 1}` } });
+    out.push(...rows);
+    if (rows.length < step) break;
+  }
+  return out;
+}
+const sbGet = (table, qs) => sbApi(`/rest/v1/${table}?${qs}`);
+function sbInsert(table, rows, opt = {}) {
+  const prefer = [];
+  if (opt.upsert) prefer.push("resolution=merge-duplicates");
+  prefer.push(opt.returning ? "return=representation" : "return=minimal");
+  const q = opt.upsert ? `?on_conflict=${encodeURIComponent(opt.onConflict || "id")}` : "";
+  return sbApi(`/rest/v1/${table}${q}`, { method: "POST", body: rows, headers: { Prefer: prefer.join(",") } });
+}
+const sbPatch = (table, filter, patch) => sbApi(`/rest/v1/${table}?${filter}`, { method: "PATCH", body: patch, headers: { Prefer: "return=minimal" } });
+const sbDelete = (table, filter) => sbApi(`/rest/v1/${table}?${filter}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+
+// ---------- Fichiers privés ----------
+const sbEncPath = p => String(p).split("/").map(encodeURIComponent).join("/");
+const sbUrlCache = new Map();
+async function sbSignedUrl(bucket, path) {
+  const key = bucket + "/" + path;
+  const hit = sbUrlCache.get(key);
+  if (hit && hit.exp > Date.now()) return hit.url;
+  const r = await sbApi(`/storage/v1/object/sign/${bucket}/${sbEncPath(path)}`, { method: "POST", body: { expiresIn: 3600 } });
+  const rel = r && (r.signedURL || r.signedUrl);
+  if (!rel) throw new Error("Fichier introuvable.");
+  const url = SB.url + "/storage/v1" + (rel.startsWith("/") ? rel : "/" + rel);
+  sbUrlCache.set(key, { url, exp: Date.now() + 50 * 60 * 1000 });
+  return url;
+}
+async function sbUpload(bucket, path, file, opt = {}) {
+  return sbApi(`/storage/v1/object/${bucket}/${sbEncPath(path)}`, {
+    method: "POST",
+    body: file,
+    headers: { "Content-Type": file.type || "application/octet-stream", "x-upsert": opt.upsert ? "true" : "false", "cache-control": "3600" }
+  });
+}
+function sbRemoveFiles(bucket, paths) {
+  if (!paths.length) return Promise.resolve();
+  return sbApi(`/storage/v1/object/${bucket}`, { method: "DELETE", body: { prefixes: paths } });
+}
+// Ouvre un fichier privé dans un nouvel onglet (le lien est temporaire).
+async function sbOpenFile(bucket, path) {
+  const w = window.open("about:blank", "_blank");
+  if (w) { try { w.document.write("<p style=\"font:16px sans-serif;padding:1rem\">Ouverture du fichier…</p>"); } catch (e) { /* rien */ } }
+  try {
+    const url = await sbSignedUrl(bucket, path);
+    if (w) w.location.href = url; else window.location.href = url;
+  } catch (err) {
+    if (w) w.close();
+    alert(err.authExpired ? "Ta session a expiré. Reconnecte-toi." : (err.status === 400 || err.status === 404 ? "Ce fichier n'est pas disponible pour ton compte." : err.message));
+  }
+}
+function sbSafeName(name) {
+  return String(name || "fichier").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(-80) || "fichier";
+}
+
+// ---------- Authentification ----------
+function sbAuthMessage(err) {
+  const m = String(err && err.message || "");
+  if (err && err.network) return m;
+  if (/invalid login credentials/i.test(m)) return "E-mail ou mot de passe incorrect. Tu peux le changer avec « Mot de passe oublié ? ».";
+  if (/email not confirmed/i.test(m)) return "Ton adresse e-mail n'est pas encore confirmée. Ouvre le message que MON BAC t'a envoyé, puis reconnecte-toi.";
+  if (/already registered|already been registered/i.test(m)) return "Un compte existe déjà avec cet e-mail. Connectez-vous via l'onglet Connexion.";
+  if (/at least \d+ characters/i.test(m)) return "Le mot de passe doit avoir au moins 6 caractères.";
+  if (/rate limit|too many|over_email_send_rate_limit|security purposes/i.test(m) || (err && err.status === 429)) return "Trop de demandes pour le moment. Réessaie dans quelques minutes.";
+  if (/signup.*disabled|signups not allowed/i.test(m)) return "Les inscriptions sont fermées pour le moment.";
+  if (/invalid.*email|unable to validate email/i.test(m)) return "Cette adresse e-mail n'est pas valide.";
+  if (/same password|different from the old/i.test(m)) return "Choisis un mot de passe différent de l'ancien.";
+  return m || "Une erreur est survenue. Réessaie.";
+}
+
+async function sbOnRegister(v) {
+  if (!document.getElementById("reg-terms").checked) {
+    showAuthAlert("Pour créer votre compte, acceptez les conditions d'utilisation.");
+    return;
+  }
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email)) { showAuthAlert("Entre une adresse e-mail valide (par exemple ton adresse Gmail)."); return; }
+  if (v.password.length < 6) { showAuthAlert("Le mot de passe doit avoir au moins 6 caractères."); return; }
+  showAuthAlert("Création de ton compte…", true);
+  try {
+    const data = await sbRaw("/auth/v1/signup", {
+      method: "POST",
+      body: { email: v.email, password: v.password, data: { full_name: v.name, serie: v.serie, city: v.city, terms_version: TERMS_VERSION } }
+    });
+    const user = data && (data.user || (data.id ? data : null));
+    if (user && Array.isArray(user.identities) && user.identities.length === 0) {
+      showAuthAlert("Un compte existe déjà avec cet e-mail. Connectez-vous via l'onglet Connexion.");
+      return;
+    }
+    if (data && data.access_token) {
+      sbSaveSession(data);
+      await sbEnterApp();
+    } else {
+      resetAuthForms();
+      showAuthForm("login");
+      document.getElementById("login-email").value = v.email;
+      showAuthAlert("Compte créé. Un e-mail de confirmation vient de t'être envoyé : ouvre-le, puis connecte-toi ici.", true);
+    }
+  } catch (err) {
+    if (!err.handled) showAuthAlert(sbAuthMessage(err));
+  }
+}
+
+async function sbOnLogin(email, password) {
+  showAuthAlert("Connexion…", true);
+  try {
+    const t = await sbRaw("/auth/v1/token?grant_type=password", { method: "POST", body: { email, password } });
+    sbSaveSession(t);
+    await sbEnterApp();
+  } catch (err) {
+    if (!err.handled) showAuthAlert(sbAuthMessage(err));
+  }
+}
+
+async function sbOnReset(email) {
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { showAuthAlert("Entre l'adresse e-mail de ton compte."); return; }
+  showAuthAlert("Envoi du lien…", true);
+  try {
+    const back = encodeURIComponent(location.origin + location.pathname);
+    await sbRaw("/auth/v1/recover?redirect_to=" + back, { method: "POST", body: { email } });
+    showAuthAlert("Si un compte existe avec cet e-mail, un lien pour choisir un nouveau mot de passe vient d'être envoyé. Pense à regarder dans les courriers indésirables.", true);
+  } catch (err) {
+    showAuthAlert(sbAuthMessage(err));
+  }
+}
+
+async function sbOnNewPassword(p1, p2) {
+  if (p1.length < 6) { showAuthAlert("Le nouveau mot de passe doit avoir au moins 6 caractères."); return; }
+  if (p1 !== p2) { showAuthAlert("Les deux mots de passe ne sont pas identiques."); return; }
+  if (!SB.recovery) { showAuthAlert("Le lien a expiré. Demande un nouveau lien avec « Mot de passe oublié ? »."); showAuthForm("reset"); return; }
+  try {
+    await sbRaw("/auth/v1/user", { method: "PUT", body: { password: p1 }, token: SB.recovery.access_token });
+    SB.recovery = null;
+    sbClearSession();
+    resetAuthForms();
+    showAuthForm("login");
+    showAuthAlert("Mot de passe changé. Connecte-toi avec ton nouveau mot de passe.", true);
+  } catch (err) {
+    if (err.status === 401 || err.status === 403) {
+      SB.recovery = null;
+      resetAuthForms();
+      showAuthForm("reset");
+      showAuthAlert("Ce lien n'est plus valable. Demande un nouveau lien ci-dessous.");
+    } else {
+      showAuthAlert(sbAuthMessage(err));
+    }
+  }
+}
+
+async function sbSignOut() {
+  const s = SB.session;
+  sbClearSession();
+  sbUrlCache.clear();
+  allAnnales = []; allExercises = []; allStudents = []; allTransactions = [];
+  if (s) { try { await sbRaw("/auth/v1/logout", { method: "POST", token: s.access_token }); } catch (e) { /* déjà déconnecté */ } }
+}
+
+// ---------- Données de l'utilisateur ----------
+async function sbLoadMe() {
+  const uid = SB.session.user.id;
+  // Le serveur décide seul si le Pass est actif (son horloge, pas celle du téléphone).
+  const [prof, roles, active, last, susp, pend] = await Promise.all([
+    sbGet("profiles", `select=*&id=eq.${uid}`),
+    sbGet("user_roles", `select=role&user_id=eq.${uid}`),
+    sbApi("/rest/v1/rpc/has_active_pass", { method: "POST", body: {} }),
+    sbGet("passes", `select=ends_at&user_id=eq.${uid}&order=ends_at.desc&limit=1`),
+    sbGet("suspensions", `select=user_id&user_id=eq.${uid}`),
+    sbGet("payments", `select=id&user_id=eq.${uid}&status=eq.pending&limit=1`)
+  ]);
+  const isAdmin = roles.some(r => r.role === "admin");
+  SB.me = {
+    profile: prof[0] || {},
+    isAdmin,
+    passUntil: active === true && !isAdmin && last.length ? last[0].ends_at : "",
+    suspended: susp.length > 0,
+    pending: pend.length > 0
+  };
+  return SB.me;
+}
+function sbBuildUser(me) {
+  const p = me.profile || {};
+  const u = SB.session.user;
+  return {
+    id: u.id,
+    name: p.full_name || (u.user_metadata && u.user_metadata.full_name) || u.email,
+    email: u.email,
+    serie: me.isAdmin ? "ADMIN" : (p.serie || ""),
+    city: p.city || "",
+    hasPass: !!(me.isAdmin || me.passUntil),
+    passUntil: me.passUntil || "",
+    isAdmin: me.isAdmin,
+    status: me.suspended ? "SUSPENDED" : "ACTIVE",
+    termsVersion: p.terms_version || "",
+    termsAcceptedAt: p.terms_accepted_at || "",
+    pendingPayment: me.pending,
+    operator: "-"
+  };
+}
+
+function sbFileMeta(f) {
+  return { key: f.path, path: f.path, name: f.name, type: f.type || "", size: f.size || 0 };
+}
+function sbRowToItem(r) {
+  const it = {
+    id: r.id, category: r.category, kind: r.kind, serie: r.serie, subject: r.subject,
+    year: r.year || "", title: r.title, summary: r.summary || ""
+  };
+  if (r.term) it.term = r.term;
+  if (r.pdf_path) it.pdf = r.pdf_path;
+  if (r.has_solution) it.hasSolution = true;
+  if (r.solution_included) it.solutionIncluded = true;
+  if (r.statement) it.statement = r.statement;
+  if (r.coef) it.coef = r.coef;
+  if (r.duration) it.duration = r.duration;
+  if (Array.isArray(r.files) && r.files.length) it.files = r.files.map(sbFileMeta);
+  return it;
+}
+
+async function sbLoadCatalogue() {
+  const rows = await sbGetAll("documents", "select=*&order=id");
+  const items = rows.filter(r => r.published).map(sbRowToItem);
+  allAnnales = items.filter(i => i.category === "annale");
+  allExercises = items.filter(i => i.category !== "annale");
+}
+
+async function sbLoadSolutions() {
+  const rows = await sbGetAll("document_solutions", "select=document_id,body,pdf_path,files&order=document_id");
+  const byId = new Map([...allAnnales, ...allExercises].map(i => [i.id, i]));
+  rows.forEach(r => {
+    const it = byId.get(r.document_id);
+    if (!it) return;
+    if (r.body) it.solution = r.body;
+    if (r.pdf_path) it.solutionPdf = r.pdf_path;
+    if (Array.isArray(r.files) && r.files.length) it.filesSolution = r.files.map(sbFileMeta);
+    it.hasSolution = true;
+  });
+}
+function sbForgetSolutions() {
+  [...allAnnales, ...allExercises].forEach(it => { delete it.solution; delete it.solutionPdf; delete it.filesSolution; });
+}
+
+const sbFmtDate = iso => String(iso || "").replace("T", " ").slice(0, 16);
+async function sbLoadAdminData() {
+  const nowMs = Date.now();
+  const [profiles, roles, passes, payments, susp] = await Promise.all([
+    sbGetAll("profiles", "select=*&order=created_at.desc"),
+    sbGetAll("user_roles", "select=user_id&order=user_id"),
+    sbGetAll("passes", "select=user_id,ends_at,starts_at,source&order=created_at.desc"),
+    sbGetAll("payments", "select=*&order=created_at.desc"),
+    sbGetAll("suspensions", "select=user_id&order=user_id")
+  ]);
+  const admins = new Set(roles.map(r => r.user_id));
+  const suspended = new Set(susp.map(s => s.user_id));
+  const activePass = new Map();
+  passes.forEach(p => {
+    if (Date.parse(p.starts_at) <= nowMs && Date.parse(p.ends_at) > nowMs && !activePass.has(p.user_id)) activePass.set(p.user_id, p);
+  });
+  const lastPay = new Map();
+  payments.forEach(p => { if (!lastPay.has(p.user_id)) lastPay.set(p.user_id, p); });
+  const names = new Map(profiles.map(p => [p.id, p.full_name || p.email || "—"]));
+  allStudents = profiles.filter(p => !admins.has(p.id)).map(p => {
+    const ap = activePass.get(p.id);
+    const lp = lastPay.get(p.id);
+    return {
+      id: p.id, name: p.full_name || p.email || "—", email: p.email || "", serie: p.serie || "—", city: p.city || "",
+      registeredAt: String(p.created_at || "").slice(0, 10),
+      hasPass: !!ap,
+      operator: lp && lp.operator ? lp.operator : (ap && ap.source === "admin" ? "Activation Admin" : "-"),
+      status: suspended.has(p.id) ? "SUSPENDED" : "ACTIVE"
+    };
+  });
+  const label = { pending: "En attente", paid: "Validé", failed: "Refusé" };
+  allTransactions = payments.map(p => ({
+    id: p.id, userId: p.user_id,
+    ref: "TX-" + String(p.id).slice(0, 8).toUpperCase(),
+    studentName: names.get(p.user_id) || "—",
+    operator: p.operator || p.provider || "—",
+    payerPhone: p.payer_phone || "",
+    amount: p.amount_cfa,
+    date: sbFmtDate(p.paid_at || p.created_at),
+    status: label[p.status] || p.status,
+    rawStatus: p.status
+  }));
+}
+
+// Connexion réussie : charge le profil, le catalogue (et les corrigés si le pass est actif), puis ouvre l'application.
+async function sbEnterApp() {
+  try {
+    const me = await sbLoadMe();
+    if (me.suspended && !me.isAdmin) {
+      await sbSignOut();
+      showAuthAlert("Ce compte a été suspendu par l'administration MON BAC.");
+      const e = new Error("suspendu"); e.handled = true; throw e;
+    }
+    currentUser = sbBuildUser(me);
+    await sbLoadCatalogue();
+    if (me.isAdmin || me.passUntil) await sbLoadSolutions();
+    if (me.isAdmin) await sbLoadAdminData();
+  } catch (err) {
+    if (err.authExpired) { showAuthAlert("Ta session a expiré. Reconnecte-toi."); err.handled = true; }
+    throw err;
+  }
+  SB.lastCheck = Date.now();
+  resetAuthForms();
+  enterApp();
+}
+
+// Quand le pass change (activé par l'admin, expiré, compte suspendu), l'écran se met à jour sans nouvelle connexion.
+async function sbRefreshAccess(force) {
+  if (!SB.on || !SB.session || !currentUser || currentUser.isAdmin) return;
+  if (!force && Date.now() - SB.lastCheck < 20000) return;
+  SB.lastCheck = Date.now();
+  let me;
+  try { me = await sbLoadMe(); } catch (e) { return; }
+  if (me.suspended) { logoutUser(); showAuthAlert("Ce compte a été suspendu par l'administration MON BAC."); return; }
+  const had = !!currentUser.hasPass;
+  currentUser.hasPass = !!me.passUntil;
+  currentUser.passUntil = me.passUntil || "";
+  currentUser.pendingPayment = me.pending;
+  if (had === currentUser.hasPass) return;
+  if (currentUser.hasPass) { try { await sbLoadSolutions(); } catch (e) { /* on réessaiera */ } } else sbForgetSolutions();
+  updateTopbarUI();
+  renderCatalog();
+  renderExerciseSection();
+  renderRubriques();
+  renderFavorites();
+}
+
+// ---------- Démarrage ----------
+function sbParseHash() {
+  const h = location.hash.replace(/^#/, "");
+  if (!h || h.indexOf("=") < 0) return null;
+  const out = {};
+  new URLSearchParams(h).forEach((v, k) => { out[k] = v; });
+  return out;
+}
+
+function sbApplyUi() {
+  const $ = id => document.getElementById(id);
+  const google = $("btn-google-signin");
+  if (google) { google.classList.add("hidden"); const d = document.querySelector(".auth-divider"); if (d) d.classList.add("hidden"); }
+  const lab = (id, text, ph) => {
+    const el = $(id); if (!el) return;
+    el.type = "email"; el.setAttribute("inputmode", "email"); el.autocomplete = "off";
+    if (ph) el.placeholder = ph;
+    const l = el.closest(".form-group") && el.closest(".form-group").querySelector("label");
+    if (l) l.textContent = text;
+  };
+  lab("reg-email", "Adresse e-mail (Gmail ou autre)", "aminata@gmail.com");
+  lab("login-email", "Adresse e-mail", "Votre adresse e-mail");
+  lab("reset-email", "Adresse e-mail du compte", "Votre adresse e-mail");
+  document.querySelectorAll(".reset-local-only").forEach(el => {
+    el.classList.add("hidden");
+    el.querySelectorAll("input").forEach(i => { i.required = false; });
+  });
+  const hint = document.querySelector("#form-reset .form-hint");
+  if (hint) hint.textContent = "Mot de passe oublié ? Donne l'adresse e-mail de ton compte : MON BAC t'envoie un lien pour choisir un nouveau mot de passe.";
+  const rbtn = document.querySelector("#form-reset button[type=submit]");
+  if (rbtn) rbtn.textContent = "Recevoir le lien par e-mail";
+  const demo = $("btn-toggle-pass-demo");
+  if (demo) demo.classList.add("hidden");
+  const kt = $("kpi-students-note");
+  if (kt) kt.textContent = "Comptes enregistrés sur MON BAC";
+  const an = document.querySelector("#admin-tab-students .admin-note");
+  if (an) an.textContent = "ℹ️ Cette liste montre tous les comptes créés sur MON BAC, depuis tous les téléphones.";
+  const fh = $("admin-files-hint");
+  if (fh) fh.textContent = "Jusqu'à 10 fichiers de 20 Mo chacun (plusieurs photos pour un sujet de plusieurs pages). Les fichiers ajoutés sont envoyés sur le serveur : tous les élèves les voient.";
+  // Paiement : demande de Pass validée par l'administration
+  const card = document.querySelector("#form-payment input[value='Carte Bancaire']");
+  if (card && card.closest("label")) card.closest("label").classList.add("hidden");
+  const pbtn = document.querySelector("#form-payment button[type=submit]");
+  if (pbtn) pbtn.textContent = "J'ai payé 1 000 FCFA : envoyer ma demande";
+  const phone = $("pay-phone");
+  if (phone && !$("pay-sb-hint")) {
+    const wa = (typeof CONTACT !== "undefined" && CONTACT.whatsapp) ? CONTACT.whatsapp : "MON BAC";
+    const p = document.createElement("p");
+    p.id = "pay-sb-hint";
+    p.className = "form-hint";
+    p.textContent = "1) Envoie 1 000 FCFA par Orange Money, Moov Money ou Wave. Le numéro de paiement t'est donné sur WhatsApp au " + wa + ". 2) Entre ci-dessous le numéro avec lequel tu as payé. 3) L'administration vérifie ton paiement et active ton Pass, en général dans la journée.";
+    phone.closest(".form-group").insertAdjacentElement("beforebegin", p);
+  }
+}
+
+async function sbBoot() {
+  sbApplyUi();
+  document.addEventListener("click", e => {
+    const a = e.target.closest && e.target.closest('a[href^="sb:"]');
+    if (!a) return;
+    e.preventDefault();
+    const ref = a.getAttribute("href").slice(3);
+    const i = ref.indexOf("/");
+    sbOpenFile(ref.slice(0, i), ref.slice(i + 1));
+  }, true);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") sbRefreshAccess(false); });
+
+  const hash = sbParseHash();
+  if (hash && (hash.error || hash.error_description || (hash.access_token && hash.type === "recovery"))) {
+    history.replaceState(null, "", location.pathname + location.search);
+    if (hash.access_token && hash.type === "recovery") {
+      SB.recovery = { access_token: hash.access_token };
+      resetAuthForms();
+      showAuthForm("newpass");
+      showAuthAlert("Choisis ton nouveau mot de passe.", true);
+    } else {
+      resetAuthForms();
+      showAuthForm("reset");
+      showAuthAlert("Ce lien n'est plus valable. Demande-en un nouveau avec « Mot de passe oublié ? ».");
+    }
+    // Sur téléphone, on amène l'élève directement au formulaire (sous la présentation du site).
+    setTimeout(() => { const a = document.getElementById("auth-alert"); if (a && a.scrollIntoView) a.scrollIntoView({ block: "center" }); }, 150);
+    return;
+  }
+  const saved = sbLoadSession();
+  if (!saved) { resetAuthForms(); return; }
+  SB.session = saved;
+  try {
+    await sbEnterApp();
+  } catch (err) {
+    if (err.handled) return;
+    if (err.network) { showAuthAlert(err.message); return; }
+    sbClearSession();
+    resetAuthForms();
+    showAuthAlert("Reconnecte-toi pour continuer.");
+  }
+}
+
+// ---------- Pass : demande de l'élève, validation de l'admin ----------
+async function sbProcessPayment(e) {
+  e.preventDefault();
+  if (!currentUser || currentUser.isAdmin) return;
+  const operator = document.querySelector("input[name='pay_operator']:checked").value;
+  const phone = document.getElementById("pay-phone").value.trim();
+  if (!/^[0-9 +().-]{6,20}$/.test(phone)) { alert("Entre le numéro Mobile Money avec lequel tu as payé."); return; }
+  const btn = document.querySelector("#form-payment button[type=submit]");
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "Envoi…";
+  try {
+    const rows = await sbInsert("payments", { user_id: currentUser.id, provider: "manuel", operator, payer_phone: phone, amount_cfa: 1000, status: "pending" }, { returning: true });
+    const pay = Array.isArray(rows) ? rows[0] : rows;
+    currentUser.pendingPayment = true;
+    const ref = "TX-" + String(pay.id).slice(0, 8).toUpperCase();
+    const view = document.getElementById("payment-receipt-view");
+    view.querySelector(".receipt-check").textContent = "⏳";
+    view.querySelector("h3").textContent = "Demande envoyée";
+    view.querySelector("p").textContent = "L'administration vérifie ton paiement et active ton Pass Annuel, en général dans la journée. Tu verras alors les corrigés sans rien faire de plus.";
+    const digits = String((typeof CONTACT !== "undefined" && (CONTACT.whatsappDigits || CONTACT.whatsapp)) || "").replace(/\D/g, "");
+    const msg = `Bonjour MON BAC, j'ai payé 1 000 FCFA pour le Pass Annuel. Nom : ${currentUser.name}. Opérateur : ${operator}. Numéro : ${phone}. Référence : ${ref}.`;
+    document.getElementById("receipt-details").innerHTML = `
+      <strong>Référence :</strong> ${esc(ref)}<br>
+      <strong>Candidat :</strong> ${esc(currentUser.name)} (${esc(currentUser.serie)})<br>
+      <strong>Opérateur :</strong> ${esc(operator)} (${esc(phone)})<br>
+      <strong>Forfait :</strong> Pass Annuel MON BAC (12 mois)<br>
+      <strong>Montant :</strong> 1 000 FCFA<br>
+      <strong>État :</strong> en attente de validation
+      ${digits ? `<br><a class="btn-link-big" href="https://wa.me/${digits}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Prévenir l'administration sur WhatsApp</a>` : ""}`;
+    document.getElementById("payment-form-view").classList.add("hidden");
+    view.classList.remove("hidden");
+  } catch (err) {
+    if (err.status === 409 || (err.data && err.data.code === "23505")) {
+      alert("Tu as déjà une demande en attente. L'administration va l'activer dès qu'elle aura vérifié ton paiement.");
+    } else {
+      alert(sbAuthMessage(err));
+    }
+  } finally {
+    btn.disabled = false;
+    btn.textContent = label;
+  }
+}
+
+async function sbAdminReload() {
+  await sbLoadAdminData();
+  renderAdminDashboard();
+}
+const sbPassEnd = () => new Date(Date.now() + SB_YEAR_MS).toISOString();
+
+async function sbAdminTogglePass(id) {
+  const s = allStudents.find(x => x.id === id);
+  if (!s) return;
+  try {
+    if (s.hasPass) {
+      if (!confirm(`Révoquer le Pass de ${s.name} ?`)) return;
+      // Le Pass se termine une seconde après son début : fini d'après l'horloge du serveur, quelle que soit l'heure de ce téléphone.
+      const rows = await sbGet("passes", `select=id,starts_at,ends_at&user_id=eq.${id}`);
+      const limit = Date.now() - 24 * 3600 * 1000;
+      for (const r of rows) {
+        if (Date.parse(r.ends_at) > limit) await sbPatch("passes", `id=eq.${r.id}`, { ends_at: new Date(Date.parse(r.starts_at) + 1000).toISOString() });
+      }
+    } else {
+      await sbInsert("passes", { user_id: id, source: "admin", ends_at: sbPassEnd(), granted_by: currentUser.id });
+    }
+    await sbAdminReload();
+  } catch (err) { alert(sbAuthMessage(err)); }
+}
+
+async function sbAdminToggleSuspend(id) {
+  const s = allStudents.find(x => x.id === id);
+  if (!s) return;
+  try {
+    if (s.status === "SUSPENDED") await sbDelete("suspensions", `user_id=eq.${id}`);
+    else await sbInsert("suspensions", { user_id: id });
+    await sbAdminReload();
+  } catch (err) { alert(sbAuthMessage(err)); }
+}
+
+async function sbAdminPayment(id, action) {
+  const tx = allTransactions.find(t => t.id === id);
+  if (!tx || tx.rawStatus !== "pending") return;
+  try {
+    if (action === "validate") {
+      if (!confirm(`Valider le paiement de ${tx.studentName} (${tx.operator}, ${tx.payerPhone}) et activer son Pass pour 12 mois ?`)) return;
+      await sbInsert("passes", { user_id: tx.userId, source: "payment", payment_id: id, ends_at: sbPassEnd(), granted_by: currentUser.id });
+      await sbPatch("payments", `id=eq.${id}`, { status: "paid", paid_at: new Date().toISOString() });
+    } else {
+      if (!confirm(`Refuser la demande de ${tx.studentName} ?`)) return;
+      await sbPatch("payments", `id=eq.${id}`, { status: "failed" });
+    }
+    await sbAdminReload();
+  } catch (err) { alert(sbAuthMessage(err)); }
+}
+
+async function sbSaveTerms() {
+  if (!currentUser || currentUser.isAdmin || !SB.session) return;
+  try { await sbPatch("profiles", `id=eq.${currentUser.id}`, { terms_version: currentUser.termsVersion, terms_accepted_at: currentUser.termsAcceptedAt }); } catch (e) { /* on redemandera à la prochaine connexion */ }
+}
+
+// ---------- Sujets ajoutés par l'admin ----------
+async function sbAdminAddContent(v) {
+  const uploaded = { sujets: [], corriges: [] };
+  try {
+    const up = async (bucket, list, tag) => {
+      const metas = [];
+      let n = 0;
+      for (const f of list) {
+        n += 1;
+        const path = `custom/${v.id}/${tag}${n}-${sbSafeName(f.name)}`;
+        await sbUpload(bucket, path, f);
+        uploaded[bucket].push(path);
+        metas.push({ path, name: f.name, type: f.type || "", size: f.size });
+      }
+      return metas;
+    };
+    const files = await up("sujets", v.fileList, "s");
+    const filesSolution = await up("corriges", v.solFileList, "c");
+    const row = {
+      id: v.id, category: v.category, kind: v.kind, serie: v.serie, subject: v.subject, year: v.year || null,
+      term: v.term >= 1 && v.term <= 3 ? v.term : null, title: v.title, summary: v.summary,
+      statement: v.statement || null, coef: v.coef >= 1 && v.coef <= 8 ? v.coef : null,
+      files, has_solution: !!(v.solution || filesSolution.length), published: true
+    };
+    await sbInsert("documents", row);
+    if (v.solution || filesSolution.length) {
+      await sbInsert("document_solutions", { document_id: v.id, body: v.solution || null, files: filesSolution });
+    }
+    const item = sbRowToItem(row);
+    if (v.solution) item.solution = v.solution;
+    if (filesSolution.length) item.filesSolution = filesSolution.map(sbFileMeta);
+    return item;
+  } catch (err) {
+    await sbRemoveFiles("sujets", uploaded.sujets).catch(() => {});
+    await sbRemoveFiles("corriges", uploaded.corriges).catch(() => {});
+    throw err;
+  }
+}
+
+async function sbAdminDeleteItem(item) {
+  await sbRemoveFiles("sujets", (item.files || []).map(m => m.path || m.key));
+  await sbRemoveFiles("corriges", (item.filesSolution || []).map(m => m.path || m.key));
+  await sbDelete("documents", `id=eq.${encodeURIComponent(item.id)}`);
+}
+
+// Affichage des fichiers de l'admin (PDF, photos, Word) par liens temporaires.
+async function sbFilesHtml(metas, session, bucket) {
+  const parts = [];
+  for (const m of metas) {
+    let url = "";
+    try { url = await sbSignedUrl(bucket, m.path || m.key); } catch (err) { url = ""; }
+    if (session !== viewerSession) return null;
+    if (!url) { parts.push(`<div class="file-item"><p class="link-note">« ${esc(m.name)} » n'est pas disponible pour ton compte.</p></div>`); continue; }
+    const ext = extOf(m.name);
+    const kind = fileKind(m);
+    if (kind === "image" && INLINE_IMAGE_EXT.includes(ext)) {
+      parts.push(`<figure class="file-item"><img src="${esc(url)}" alt="${esc(m.name)}" loading="lazy"><figcaption><a href="${esc(url)}" target="_blank" rel="noopener">Ouvrir la photo en grand</a></figcaption></figure>`);
+    } else if (kind === "pdf") {
+      parts.push(`<div class="file-item"><a class="btn-link-big" href="${esc(url)}" target="_blank" rel="noopener">Ouvrir le PDF 📄</a><p class="link-note">${esc(m.name)}</p></div>`);
+    } else {
+      const what = kind === "word" ? "le document Word" : "la photo";
+      parts.push(`<div class="file-item"><a class="btn-link-big" href="${esc(url)}" target="_blank" rel="noopener">Télécharger ${what} ⬇</a><p class="link-note">${esc(m.name)}</p></div>`);
+    }
+  }
+  return { html: parts.join(""), pdfs: parts.length };
+}

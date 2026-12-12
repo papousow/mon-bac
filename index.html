@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MON BAC — Annales, Exercices, Devoirs, Cours & Corrigés du Baccalauréat (Mali)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=20" />
+  <link rel="icon" href="data:,">
+</head>
+<body>
+
+  <!-- ==================== PORTAIL CONNEXION / INSCRIPTION OBLIGATOIRE ==================== -->
+  <div id="auth-gate" class="auth-gate">
+    <canvas id="auth-canvas"></canvas>
+    <div class="auth-glow glow-emerald"></div>
+    <div class="auth-glow glow-gold"></div>
+
+    <div class="auth-container">
+      <!-- Colonne Gauche : Présentation & Aperçu 3D animé -->
+      <div class="auth-showcase stagger-1">
+        <div class="brand-pill">
+          <span class="pulse-dot"></span>
+          <span>Plateforme de révision • Mali</span>
+        </div>
+
+        <h1 class="auth-hero-title">
+          Réussis ton examen avec <span class="text-gold">MON BAC</span>
+        </h1>
+        <p class="auth-hero-subtitle">
+          Retrouve gratuitement les sujets du Bac malien et les exercices classés par série
+          (<strong>TSECO, TSE, TSEXP, TSS, TLL, TAL, STG, STI</strong>). Débloque les corrigés avec le
+          <strong>Pass Annuel à 1 000 FCFA / an</strong>.
+        </p>
+
+        <!-- Carte 3D flottante -->
+        <div class="floating-preview-card">
+          <div class="preview-header">
+            <span class="badge-serie">Chaque sujet</span>
+            <span class="badge-price">Pass 1 000 F / an</span>
+          </div>
+          <h3>L'énoncé est gratuit, le corrigé s'ouvre avec le Pass</h3>
+          <p>Ouvre le sujet en PDF depuis ton téléphone. Le corrigé, rédigé par MON BAC étape par étape, se débloque avec le Pass Annuel.</p>
+          <div class="preview-footer">
+            <span>📄 Énoncé gratuit</span>
+            <span>🔒 Corrigé avec le Pass</span>
+          </div>
+        </div>
+
+        <div class="auth-stats-row">
+          <div class="stat-box">
+            <strong class="counter" data-target="9">9</strong>
+            <span>Séries du Bac</span>
+          </div>
+          <div class="stat-box">
+            <strong class="counter" data-target="450">450+</strong>
+            <span>Sujets, exercices et cours</span>
+          </div>
+          <div class="stat-box">
+            <strong>1 000 F</strong>
+            <span>Pass Annuel (12 mois)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Colonne Droite : Formulaire stylé -->
+      <div class="auth-card stagger-2">
+        <div class="auth-card-header">
+          <div class="logo-mark">MB</div>
+          <div>
+            <h2>MON BAC</h2>
+            <p>Espace Candidat & Administration</p>
+          </div>
+        </div>
+
+        <!-- Bouton Google -->
+        <button type="button" id="btn-google-signin" class="btn-google">
+          <svg width="20" height="20" viewBox="0 0 48 48">
+            <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+            <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+            <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+            <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+          </svg>
+          <span>Continuer avec Google</span>
+        </button>
+
+        <div class="auth-divider"><span>ou avec ton compte MON BAC</span></div>
+
+        <!-- Onglets Inscription / Connexion -->
+        <div class="auth-tabs">
+          <button type="button" class="auth-tab active" data-tab="register">Inscription</button>
+          <button type="button" class="auth-tab" data-tab="login">Connexion</button>
+          <div class="tab-indicator" id="auth-tab-indicator"></div>
+        </div>
+
+        <div id="auth-alert" class="auth-alert hidden"></div>
+
+        <!-- Formulaire Inscription -->
+        <form id="form-register" class="auth-form" autocomplete="off">
+          <div class="form-group">
+            <label>Nom complet de l'élève</label>
+            <input type="text" id="reg-name" placeholder="Ex : Aminata Traoré" required autocomplete="off" />
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Série du Bac</label>
+              <select id="reg-serie" required>
+                <option value="TSECO">TSECO (Économie)</option>
+                <option value="TSE">TSE (Sciences Exactes)</option>
+                <option value="TSEXP">TSEXP (Expérimentales)</option>
+                <option value="TSS">TSS (Sciences Sociales)</option>
+                <option value="TLL">TLL (Lettres & Langues)</option>
+                <option value="TAL">TAL (Arts & Lettres)</option>
+                <option value="STG">STG (Gestion)</option>
+                <option value="STI">STI (Techniques industrielles)</option>
+                <option value="BAC-PRO">BAC-PRO (Bac professionnel)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Ville / Lycée</label>
+              <input type="text" id="reg-city" placeholder="Ex : Bamako" required autocomplete="off" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Adresse e-mail ou Téléphone (+223)</label>
+            <input type="text" id="reg-email" placeholder="aminata@exemple.ml ou 70000000" required autocomplete="off" autocapitalize="none" />
+          </div>
+          <div class="form-group">
+            <label>Mot de passe</label>
+            <input type="password" id="reg-password" placeholder="Minimum 6 caractères" required minlength="6" autocomplete="new-password" />
+          </div>
+          <label class="terms-check">
+            <input type="checkbox" id="reg-terms" required />
+            <span>J'ai lu et j'accepte les <a href="#" onclick="openTerms(event)">conditions d'utilisation</a> de MON BAC.</span>
+          </label>
+          <button type="submit" class="btn-primary-full">Créer mon compte MON BAC</button>
+        </form>
+
+        <!-- Formulaire Connexion -->
+        <form id="form-login" class="auth-form hidden" autocomplete="off">
+          <div class="form-group">
+            <label>E-mail ou Téléphone</label>
+            <input type="text" id="login-email" placeholder="Votre e-mail ou identifiant" required autocomplete="off" autocapitalize="none" />
+          </div>
+          <div class="form-group">
+            <label>Mot de passe</label>
+            <input type="password" id="login-password" placeholder="Votre mot de passe" required autocomplete="off" />
+          </div>
+          <button type="button" id="btn-forgot" class="btn-text-link" onclick="showAuthForm('reset')">Mot de passe oublié ?</button>
+          <button type="submit" class="btn-primary-full">Se connecter à MON BAC</button>
+        </form>
+
+        <!-- Formulaire Mot de passe oublié -->
+        <form id="form-reset" class="auth-form hidden" autocomplete="off">
+          <p class="form-hint">Mot de passe oublié ? Donne ton identifiant et la ville de ton inscription, puis choisis un nouveau mot de passe.</p>
+          <div class="form-group">
+            <label>E-mail ou Téléphone du compte</label>
+            <input type="text" id="reset-email" placeholder="Votre e-mail ou identifiant" required autocomplete="off" autocapitalize="none" />
+          </div>
+          <div class="form-group reset-local-only">
+            <label>Ville / Lycée donné à l'inscription</label>
+            <input type="text" id="reset-city" placeholder="Ex : Bamako" required autocomplete="off" />
+          </div>
+          <div class="form-group reset-local-only">
+            <label>Nouveau mot de passe</label>
+            <input type="password" id="reset-password" placeholder="Minimum 6 caractères" required minlength="6" autocomplete="new-password" />
+          </div>
+          <div class="form-group reset-local-only">
+            <label>Répéter le nouveau mot de passe</label>
+            <input type="password" id="reset-password2" placeholder="Même mot de passe" required minlength="6" autocomplete="new-password" />
+          </div>
+          <button type="submit" class="btn-primary-full">Changer mon mot de passe</button>
+          <button type="button" class="btn-text-link" onclick="showAuthForm('login')">← Retour à la connexion</button>
+        </form>
+
+        <!-- Formulaire Nouveau mot de passe (après le lien reçu par e-mail) -->
+        <form id="form-newpass" class="auth-form hidden" autocomplete="off">
+          <p class="form-hint">Choisis ton nouveau mot de passe.</p>
+          <div class="form-group">
+            <label>Nouveau mot de passe</label>
+            <input type="password" id="np-password" placeholder="Minimum 6 caractères" required minlength="6" autocomplete="new-password" />
+          </div>
+          <div class="form-group">
+            <label>Répéter le nouveau mot de passe</label>
+            <input type="password" id="np-password2" placeholder="Même mot de passe" required minlength="6" autocomplete="new-password" />
+          </div>
+          <button type="submit" class="btn-primary-full">Enregistrer mon nouveau mot de passe</button>
+        </form>
+
+        <div class="auth-legal"><a href="#" onclick="openTerms(event)">Conditions d'utilisation</a></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODALE CONDITIONS D'UTILISATION ==================== -->
+  <div id="terms-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="terms-title">
+    <div class="modal-card modal-lg terms-card">
+      <div class="modal-header">
+        <h3 id="terms-title">Conditions d'utilisation</h3>
+        <button id="terms-close" class="modal-close" type="button" aria-label="Fermer" onclick="closeModal('terms-modal')">&times;</button>
+      </div>
+      <p class="terms-version">MON BAC — version du 5 décembre 2026</p>
+      <div id="terms-gate-note" class="terms-gate-note hidden">Nos conditions d'utilisation ont été mises à jour ou n'ont pas encore été acceptées pour ce compte. Lisez-les, puis acceptez pour continuer.</div>
+      <div class="terms-body" id="terms-body" tabindex="0">
+        <div class="terms-summary">
+          <strong>En bref</strong>
+          <ul>
+            <li>Créer un compte est gratuit et obligatoire pour consulter les sujets.</li>
+            <li>Les corrigés sont réservés au Pass Annuel : 1 000 FCFA pour 12 mois.</li>
+            <li>Nous ne vendons pas vos données personnelles.</li>
+            <li>Les contenus sont protégés : pas de revente, pas de partage de compte.</li>
+          </ul>
+        </div>
+
+        <h4>Article 1 — Objet</h4>
+        <p>MON BAC est un site de révision qui rassemble des sujets du Baccalauréat malien classés par série, ainsi que des exercices, devoirs, cours et sujets rédigés par MON BAC. Il s'adresse aux élèves, aux candidats et aux enseignants. Créer un compte, consulter des sujets ou acheter le Pass Annuel vaut acceptation des présentes conditions.</p>
+
+        <h4>Article 2 — Compte</h4>
+        <ul>
+          <li>L'inscription est gratuite et obligatoire pour accéder aux sujets.</li>
+          <li>Les informations données (nom, série, ville, e-mail ou téléphone) doivent être exactes et à jour.</li>
+          <li>Le compte est personnel : un compte par élève, sans prêt ni partage. Vous êtes responsable de votre mot de passe et de tout ce qui est fait avec votre compte.</li>
+          <li>Un élève mineur utilise MON BAC avec l'accord de ses parents ou de son tuteur, en particulier pour tout paiement.</li>
+        </ul>
+
+        <h4>Article 3 — Contenus</h4>
+        <ul>
+          <li>Les sujets d'examen sont des documents d'examen mis à disposition pour la révision. MON BAC ne garantit pas qu'ils soient complets ni exempts d'erreurs de numérisation.</li>
+          <li>Les « Bac blancs » et les « sujets d'entraînement » sont rédigés par MON BAC. Ce ne sont pas des sujets officiels et ils n'annoncent pas les sujets d'une session.</li>
+          <li>Les corrigés rédigés par MON BAC sont des propositions de correction, et non des corrigés officiels. Le barème officiel peut différer. Signalez-nous toute erreur et vérifiez avec votre professeur en cas de doute.</li>
+          <li>Les contenus peuvent être ajoutés, modifiés ou retirés sans préavis. MON BAC ne garantit pas la réussite à l'examen.</li>
+        </ul>
+
+        <h4>Article 4 — Pass Annuel et paiement</h4>
+        <ul>
+          <li>Le Pass Annuel coûte 1 000 FCFA et reste valable 12 mois à partir de son activation, sur tous les appareils où vous êtes connecté à votre compte.</li>
+          <li>Il donne accès aux corrigés et aux exercices corrigés disponibles sur MON BAC, y compris ceux ajoutés pendant les 12 mois.</li>
+          <li>Le paiement se fait par Mobile Money (Orange Money, Moov Money, Wave) ou par carte, selon les moyens proposés dans l'application. Les frais éventuels de l'opérateur restent à votre charge.</li>
+          <li>Le Pass est personnel et ne peut pas être transféré. Le prix peut changer, sans effet sur les Pass déjà payés.</li>
+        </ul>
+
+        <h4>Article 5 — Remboursement</h4>
+        <p>Le Pass donne accès à un contenu numérique, immédiatement après le paiement : il n'est donc en principe pas remboursable. Un remboursement ou une activation est cependant accordé dans les cas suivants : double paiement, paiement débité sans activation du Pass, ou accès impossible à cause d'un problème technique de MON BAC que nous ne parvenons pas à résoudre. Pour cela, écrivez-nous avec la référence de la transaction.</p>
+
+        <h4>Article 6 — Règles d'utilisation</h4>
+        <p>Il est interdit de :</p>
+        <ul>
+          <li>partager, revendre ou diffuser les corrigés ou les contenus de MON BAC (copies, captures d'écran, envoi en masse sur WhatsApp, Telegram ou les réseaux sociaux) ;</li>
+          <li>prêter ou partager son compte ;</li>
+          <li>chercher à accéder à des contenus non payés, ou à l'espace d'administration ;</li>
+          <li>copier le site avec des outils automatiques ;</li>
+          <li>publier des contenus illégaux, injurieux ou trompeurs.</li>
+        </ul>
+
+        <h4>Article 7 — Propriété intellectuelle</h4>
+        <p>Les textes, corrigés, sujets rédigés, l'organisation du site, son logo et son design sont la propriété de MON BAC, ou utilisés avec l'accord de leurs auteurs. Vous disposez d'un droit d'usage personnel pour réviser, non exclusif et non transférable. Les sujets officiels restent la propriété de leurs titulaires. Si vous êtes titulaire de droits et pensez qu'un contenu doit être retiré, écrivez-nous : nous le retirons rapidement.</p>
+
+        <h4>Article 8 — Données personnelles</h4>
+        <ul>
+          <li><strong>Données collectées :</strong> nom, série, ville, e-mail ou téléphone, mot de passe, favoris et sujets révisés, informations de paiement (opérateur, numéro Mobile Money, référence de transaction), date d'acceptation des conditions.</li>
+          <li><strong>Pourquoi :</strong> créer et gérer votre compte, donner accès aux contenus, traiter les paiements, répondre à vos demandes, et améliorer le site.</li>
+          <li><strong>Partage :</strong> nous ne vendons pas vos données et n'affichons pas de publicité ciblée. Elles ne sont communiquées qu'à l'opérateur de paiement pour traiter votre paiement, à notre hébergeur, ou aux autorités lorsque la loi l'exige.</li>
+          <li><strong>Durée :</strong> tant que votre compte est actif, puis pendant la durée de conservation exigée par la loi pour les paiements.</li>
+          <li><strong>Vos droits :</strong> accès, rectification, suppression et opposition, sur simple demande.</li>
+          <li><strong>Cadre légal :</strong> loi n° 2013-015 du 21 mai 2013 portant protection des données à caractère personnel en République du Mali, modifiée en 2017. Vous pouvez vous adresser à l'Autorité de protection des données à caractère personnel (APDP).</li>
+        </ul>
+
+        <h4>Article 9 — Disponibilité et responsabilité</h4>
+        <p>Nous faisons le nécessaire pour que MON BAC reste accessible, sans pouvoir le garantir en permanence (maintenance, coupures de réseau ou d'électricité, incidents chez les opérateurs). MON BAC n'est pas responsable de votre résultat à l'examen, ni des dommages indirects. Rien dans ces conditions n'exclut une responsabilité que la loi ne permet pas d'exclure.</p>
+
+        <h4>Article 10 — Suspension et suppression du compte</h4>
+        <p>Vous pouvez demander la suppression de votre compte à tout moment. MON BAC peut suspendre ou fermer un compte en cas de non-respect de ces conditions, de fraude ou de partage de compte. Dans ce cas, le Pass n'est pas remboursé.</p>
+
+        <h4>Article 11 — Modification des conditions</h4>
+        <p>MON BAC peut modifier ces conditions. La version et la date figurent en haut de cette page. En cas de changement important, une nouvelle acceptation vous est demandée à votre prochaine connexion.</p>
+
+        <h4>Article 12 — Droit applicable et litiges</h4>
+        <p>Ces conditions sont régies par le droit malien. En cas de désaccord, nous cherchons d'abord une solution à l'amiable. À défaut, les tribunaux compétents de Bamako sont saisis.</p>
+
+        <h4>Article 13 — Contact</h4>
+        <p id="terms-contact"></p>
+      </div>
+      <div id="terms-gate-bar" class="terms-gate-bar hidden">
+        <button type="button" class="btn-outline-sm" onclick="declineTerms()">Je refuse et je me déconnecte</button>
+        <button type="button" class="btn-primary-full" id="terms-accept-btn" onclick="acceptTerms()">J'accepte et je continue</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale Sélecteur de compte Google -->
+  <div id="google-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3>Choisir un compte Google</h3>
+        <button class="modal-close" onclick="closeModal('google-modal')">&times;</button>
+      </div>
+      <p class="modal-sub">Connexion rapide sécurisée vers <strong>MON BAC</strong></p>
+      <p class="terms-note">En continuant, vous acceptez les <a href="#" onclick="openTerms(event)">conditions d'utilisation</a>.</p>
+      <div class="google-accounts-list">
+        <button type="button" class="google-account-item" onclick="loginWithGoogleAccount('Moussa Keïta', 'moussa.keita@gmail.com', 'TSECO', 'Bamako')">
+          <div class="g-avatar">MK</div>
+          <div>
+            <strong>Moussa Keïta</strong>
+            <span>moussa.keita@gmail.com • Série TSECO</span>
+          </div>
+        </button>
+        <button type="button" class="google-account-item" onclick="loginWithGoogleAccount('Fatoumata Coulibaly', 'fatou.coulibaly@gmail.com', 'TSE', 'Sikasso')">
+          <div class="g-avatar" style="background:#d97706;">FC</div>
+          <div>
+            <strong>Fatoumata Coulibaly</strong>
+            <span>fatou.coulibaly@gmail.com • Série TSE</span>
+          </div>
+        </button>
+        <button type="button" class="google-account-item" onclick="loginWithGoogleAccount('Ibrahim Diallo', 'ibrahim.diallo@gmail.com', 'TSEXP', 'Ségou')">
+          <div class="g-avatar" style="background:#0284c7;">ID</div>
+          <div>
+            <strong>Ibrahim Diallo</strong>
+            <span>ibrahim.diallo@gmail.com • Série TSEXP</span>
+          </div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== APPLICATION PRINCIPALE ==================== -->
+  <div id="app-shell" class="app-shell hidden">
+    <!-- Barre de navigation -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand-group" onclick="switchMainView('catalog')">
+          <div class="logo-mark">MB</div>
+          <div>
+            <span class="brand-title">MON BAC</span>
+            <span class="brand-tag">Mali • Édition 2026</span>
+          </div>
+        </div>
+
+        <nav class="main-nav" id="student-nav">
+          <button class="nav-btn active" data-view="catalog" onclick="switchMainView('catalog')">
+            📚 Annales du Bac
+          </button>
+          <button class="nav-btn" data-view="photos" onclick="switchMainView('photos')">
+            📸 Sujets en photo
+          </button>
+          <button class="nav-btn" data-view="exercises" onclick="switchMainView('exercises')">
+            ✍️ Exercices
+          </button>
+          <button class="nav-btn" data-view="homeworks" onclick="switchMainView('homeworks')">
+            📝 Devoirs
+          </button>
+          <button class="nav-btn" data-view="courses" onclick="switchMainView('courses')">
+            📘 Cours
+          </button>
+          <button class="nav-btn" data-view="terms" onclick="switchMainView('terms')">
+            🗓️ Trimestre
+          </button>
+          <button class="nav-btn" data-view="favorites" onclick="switchMainView('favorites')">
+            ⭐ Mes Révisions (<span id="fav-count">0</span>)
+          </button>
+          <button class="nav-btn admin-only hidden" data-view="admin" onclick="switchMainView('admin')">
+            🛡️ Tableau de Bord Admin
+          </button>
+        </nav>
+
+        <div class="user-controls">
+          <button id="btn-upgrade-banner" class="btn-gold-sm" onclick="openModal('payment-modal')">
+            👑 Pass Annuel • 1 000 FCFA
+          </button>
+          <span id="badge-pass-active" class="badge-pass hidden">✅ Pass Annuel Actif</span>
+
+          <div class="user-menu-wrapper">
+            <button id="user-profile-btn" class="user-pill" onclick="toggleUserDropdown()">
+              <span id="user-avatar-initials" class="avatar-circle">EL</span>
+              <span id="user-display-name">Élève</span>
+              <span>▾</span>
+            </button>
+            <div id="user-dropdown" class="dropdown-menu hidden">
+              <div class="dropdown-header">
+                <strong id="dd-name">Utilisateur</strong>
+                <small id="dd-meta">Série TSECO</small>
+              </div>
+              <button type="button" id="btn-toggle-pass-demo" onclick="toggleDemoPass()">
+                🔄 Basculer Statut Pass (Test)
+              </button>
+              <button type="button" class="text-danger" onclick="logoutUser()">
+                🚪 Se déconnecter
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ==================== VUE 1 : ANNALES DU BAC ==================== -->
+    <main id="view-catalog" class="container main-section">
+      <section class="hero-banner">
+        <div>
+          <span class="pill-gold">Sujets du Bac malien • 1978 – 2025</span>
+          <h2>Tous les sujets du Baccalauréat malien</h2>
+          <p>Retrouve les sujets de chaque série et de chaque matière : chacun s'ouvre directement en PDF sur ton téléphone. Débloque les corrigés pendant 1 an pour seulement <strong>1 000 FCFA</strong>.</p>
+        </div>
+        <div class="progress-card">
+          <div class="progress-head">
+            <span>Progression de révision</span>
+            <strong id="progress-percent">0%</strong>
+          </div>
+          <div class="progress-bar-bg">
+            <div id="progress-bar-fill" class="progress-bar-fill" style="width:0%"></div>
+          </div>
+          <small id="progress-detail">0 sujet terminé sur 0</small>
+        </div>
+      </section>
+
+      <!-- Barre de filtres -->
+      <section class="filters-panel">
+        <div class="search-box">
+          <span>🔍</span>
+          <input type="text" id="search-input" placeholder="Rechercher un sujet, un thème (ex: Comptabilité, Probabilités, Dissertation...)" oninput="renderCatalog()" />
+        </div>
+        <select id="filter-serie" onchange="renderCatalog()">
+          <option value="ALL">Toutes les séries</option>
+          <option value="TSECO">TSECO (Économie)</option>
+          <option value="TSE">TSE (Sciences Exactes)</option>
+          <option value="TSEXP">TSEXP (Sciences Exp.)</option>
+          <option value="TSS">TSS (Sciences Sociales)</option>
+          <option value="TLL">TLL (Lettres & Langues)</option>
+          <option value="TAL">TAL (Arts & Lettres)</option>
+          <option value="STG">STG (Gestion)</option>
+          <option value="STI">STI (Techniques industrielles)</option>
+          <option value="BAC-PRO">BAC-PRO (Bac professionnel)</option>
+        </select>
+        <select id="filter-subject" onchange="renderCatalog()">
+          <option value="ALL">Toutes les matières</option>
+        </select>
+        <select id="filter-year" onchange="renderCatalog()">
+          <option value="ALL">Toutes les années</option>
+        </select>
+      </section>
+
+      <!-- Pilules rapides de séries -->
+      <div class="serie-pills" id="catalog-serie-pills">
+        <button class="serie-pill active" data-serie="ALL" onclick="quickSelectSerie('ALL')">Toutes</button>
+        <button class="serie-pill" data-serie="TSECO" onclick="quickSelectSerie('TSECO')">TSECO</button>
+        <button class="serie-pill" data-serie="TSE" onclick="quickSelectSerie('TSE')">TSE</button>
+        <button class="serie-pill" data-serie="TSEXP" onclick="quickSelectSerie('TSEXP')">TSEXP</button>
+        <button class="serie-pill" data-serie="TSS" onclick="quickSelectSerie('TSS')">TSS</button>
+        <button class="serie-pill" data-serie="TLL" onclick="quickSelectSerie('TLL')">TLL</button>
+        <button class="serie-pill" data-serie="TAL" onclick="quickSelectSerie('TAL')">TAL</button>
+        <button class="serie-pill" data-serie="STG" onclick="quickSelectSerie('STG')">STG</button>
+        <button class="serie-pill" data-serie="STI" onclick="quickSelectSerie('STI')">STI</button>
+        <button class="serie-pill" data-serie="BAC-PRO" onclick="quickSelectSerie('BAC-PRO')">BAC-PRO</button>
+      </div>
+      <div class="subject-filter-row" id="catalog-subject-pills"></div>
+
+      <p id="catalog-count" class="result-count"></p>
+      <div id="subjects-grid" class="cards-grid"></div>
+      <div id="catalog-more" class="load-more"></div>
+    </main>
+
+    <!-- ==================== VUE 2 : RUBRIQUE EXERCICES PAR SÉRIE & MATIÈRE ==================== -->
+    <main id="view-exercises" class="container main-section hidden">
+      <section class="hero-banner exercises-hero">
+        <div>
+          <span class="pill-gold">Rubrique Exercices • Entraînement par chapitre</span>
+          <h2>Exercices par Série et par Chapitre</h2>
+          <p>Fiches d'exercices et problèmes, classées par série et par matière : <strong>TSECO, TSE, TSEXP, TSS, TLL, TAL, STG, STI</strong>.</p>
+        </div>
+      </section>
+
+      <!-- Espace de travail de l'élève -->
+      <section class="work-intro" id="work-intro">
+        <div>
+          <h3>🧑‍🎓 Espace de travail</h3>
+          <p>Choisis un exercice et appuie sur <strong>✍️ Travailler</strong> : le chronomètre se règle sur le coefficient de la matière, tu écris ta copie, puis tu ouvres le corrigé à la fin.</p>
+        </div>
+        <div id="work-history" class="work-history"></div>
+      </section>
+
+      <!-- Sélecteur de Série pour Exercices -->
+      <div class="exercise-controls">
+        <div class="serie-selector-group" id="ex-serie-buttons">
+          <button class="ex-serie-btn active" data-serie="TSECO" onclick="selectExerciseSerie('TSECO')">TSECO</button>
+          <button class="ex-serie-btn" data-serie="TSE" onclick="selectExerciseSerie('TSE')">TSE</button>
+          <button class="ex-serie-btn" data-serie="TSEXP" onclick="selectExerciseSerie('TSEXP')">TSEXP</button>
+          <button class="ex-serie-btn" data-serie="TSS" onclick="selectExerciseSerie('TSS')">TSS</button>
+          <button class="ex-serie-btn" data-serie="TLL" onclick="selectExerciseSerie('TLL')">TLL</button>
+          <button class="ex-serie-btn" data-serie="TAL" onclick="selectExerciseSerie('TAL')">TAL</button>
+          <button class="ex-serie-btn" data-serie="STG" onclick="selectExerciseSerie('STG')">STG</button>
+          <button class="ex-serie-btn" data-serie="STI" onclick="selectExerciseSerie('STI')">STI</button>
+          <button class="ex-serie-btn" data-serie="BAC-PRO" onclick="selectExerciseSerie('BAC-PRO')">BAC-PRO</button>
+        </div>
+
+        <div class="subject-filter-row" id="ex-kind-pills"></div>
+        <div class="subject-filter-row" id="ex-subject-pills"></div>
+      </div>
+
+      <div id="exercises-grid" class="cards-grid"></div>
+      <div id="exercises-more" class="load-more"></div>
+    </main>
+
+    <!-- ==================== VUE : RUBRIQUE SUJETS EN PHOTO ==================== -->
+    <main id="view-photos" class="container main-section hidden">
+      <section class="hero-banner exercises-hero">
+        <div>
+          <span class="pill-gold">Rubrique Sujets en photo • Épreuves du Bac</span>
+          <h2>Sujets du Bac en Photo, par Série</h2>
+          <p>Des épreuves du Bac prises en photo, réunies dans un seul PDF par sujet et classées par série et par matière : <strong>TSECO, TSE, TSEXP, TSS, TLL, TAL, STG, STI, BAC-PRO</strong>. Appuie sur « Énoncé » : le PDF s'ouvre directement sur ton téléphone.</p>
+        </div>
+      </section>
+
+      <!-- Espace de travail de l'élève -->
+      <section class="work-intro" id="ph-work-intro">
+        <div>
+          <h3>🧑‍🎓 Espace de travail</h3>
+          <p>Choisis un sujet et appuie sur <strong>✍️ Travailler</strong> : le chronomètre se règle sur le coefficient de la matière, tu écris ta copie, puis tu ouvres le corrigé à la fin.</p>
+        </div>
+        <div id="ph-history" class="work-history"></div>
+      </section>
+
+      <div class="exercise-controls">
+        <div class="serie-selector-group" id="ph-serie-buttons"></div>
+        <div class="subject-filter-row" id="ph-subject-pills"></div>
+      </div>
+
+      <div id="ph-grid" class="cards-grid"></div>
+      <div id="ph-more" class="load-more"></div>
+    </main>
+
+    <!-- ==================== VUE : RUBRIQUE DEVOIRS ==================== -->
+    <main id="view-homeworks" class="container main-section hidden">
+      <section class="hero-banner exercises-hero">
+        <div>
+          <span class="pill-gold">Rubrique Devoirs • Devoirs de classe</span>
+          <h2>Devoirs par Série et par Matière</h2>
+          <p>Devoirs de classe à faire chez toi ou en temps limité, classés par série : <strong>TSECO, TSE, TSEXP, TSS, TLL, TAL, STG, STI, BAC-PRO</strong>.</p>
+        </div>
+      </section>
+
+      <!-- Espace de travail de l'élève -->
+      <section class="work-intro" id="hw-work-intro">
+        <div>
+          <h3>🧑‍🎓 Espace de travail</h3>
+          <p>Choisis un devoir et appuie sur <strong>✍️ Travailler</strong> : le chronomètre se règle sur le coefficient de la matière, tu écris ta copie, puis tu ouvres le corrigé à la fin.</p>
+        </div>
+        <div id="hw-history" class="work-history"></div>
+      </section>
+
+      <div class="exercise-controls">
+        <div class="serie-selector-group" id="hw-serie-buttons"></div>
+        <div class="subject-filter-row" id="hw-subject-pills"></div>
+      </div>
+
+      <div id="hw-grid" class="cards-grid"></div>
+      <div id="hw-more" class="load-more"></div>
+    </main>
+
+    <!-- ==================== VUE : RUBRIQUE COURS ==================== -->
+    <main id="view-courses" class="container main-section hidden">
+      <section class="hero-banner exercises-hero">
+        <div>
+          <span class="pill-gold">Rubrique Cours • Leçons par matière</span>
+          <h2>Cours par Série et par Matière</h2>
+          <p>Les leçons à lire avant de t'exercer, classées par série : <strong>TSECO, TSE, TSEXP, TSS, TLL, TAL, STG, STI, BAC-PRO</strong>. Les cours sont en accès libre.</p>
+        </div>
+      </section>
+
+      <div class="exercise-controls">
+        <div class="serie-selector-group" id="co-serie-buttons"></div>
+        <div class="subject-filter-row" id="co-subject-pills"></div>
+      </div>
+
+      <div id="co-grid" class="cards-grid"></div>
+      <div id="co-more" class="load-more"></div>
+    </main>
+
+    <!-- ==================== VUE : RUBRIQUE TRIMESTRE ==================== -->
+    <main id="view-terms" class="container main-section hidden">
+      <section class="hero-banner exercises-hero">
+        <div>
+          <span class="pill-gold">Rubrique Trimestre • Sujets de composition</span>
+          <h2>Sujets de Trimestre par Série</h2>
+          <p>Les sujets du 1er, du 2e et du 3e trimestre, classés par série et par matière : <strong>TSECO, TSE, TSEXP, TSS, TLL, TAL, STG, STI, BAC-PRO</strong>.</p>
+        </div>
+      </section>
+
+      <!-- Espace de travail de l'élève -->
+      <section class="work-intro" id="tr-work-intro">
+        <div>
+          <h3>🧑‍🎓 Espace de travail</h3>
+          <p>Choisis un sujet et appuie sur <strong>✍️ Travailler</strong> : le chronomètre se règle sur le coefficient de la matière, comme le jour de la composition.</p>
+        </div>
+        <div id="tr-history" class="work-history"></div>
+      </section>
+
+      <div class="exercise-controls">
+        <div class="serie-selector-group" id="tr-serie-buttons"></div>
+        <div class="subject-filter-row" id="tr-term-pills"></div>
+        <div class="subject-filter-row" id="tr-subject-pills"></div>
+      </div>
+
+      <div id="tr-grid" class="cards-grid"></div>
+      <div id="tr-more" class="load-more"></div>
+    </main>
+
+    <!-- ==================== VUE 3 : FAVORIS & RÉVISIONS ==================== -->
+    <main id="view-favorites" class="container main-section hidden">
+      <div class="section-header-row">
+        <div>
+          <h2>⭐ Mes Sujets Favoris & Révisés</h2>
+          <p>Retrouve ici tous les sujets et exercices que tu as sauvegardés ou terminés.</p>
+        </div>
+      </div>
+      <div id="favorites-grid" class="cards-grid"></div>
+    </main>
+
+    <!-- ==================== VUE 4 : TABLEAU DE BORD ADMINISTRATEUR EXCLUSIF ==================== -->
+    <main id="view-admin" class="container main-section hidden">
+      <div class="admin-banner">
+        <div>
+          <span class="pill-gold">Espace administration</span>
+          <h2>Tableau de Bord Général — MON BAC</h2>
+          <p class="admin-banner-text">Suivi des élèves inscrits, des Pass Annuels (1 000 FCFA/an), des paiements et des contenus publiés.</p>
+        </div>
+        <div class="admin-actions-top">
+          <button class="btn-gold-sm" onclick="exportStudentsCSV()">📥 Exporter Inscrits (CSV)</button>
+        </div>
+      </div>
+
+      <!-- KPIs -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-label">Total Élèves Inscrits</span>
+          <strong class="kpi-value" id="kpi-total-students">0</strong>
+          <span class="kpi-trend" id="kpi-students-note">Comptes créés sur cet appareil</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Pass Annuels Actifs (1 000 F)</span>
+          <strong class="kpi-value" id="kpi-paid-students">0</strong>
+          <span class="kpi-trend positive" id="kpi-conversion">Taux : 0%</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Revenus Totaux Générés</span>
+          <strong class="kpi-value text-gold" id="kpi-revenue">0 FCFA</strong>
+          <span class="kpi-trend">Forfait unique 1 000 FCFA/an</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Sujets & Exercices en ligne</span>
+          <strong class="kpi-value" id="kpi-total-items">0</strong>
+          <span class="kpi-trend">Toutes séries confondues</span>
+        </div>
+      </div>
+
+      <!-- Sous-onglets Admin -->
+      <div class="admin-subtabs">
+        <button class="admin-subtab active" data-admintab="students" onclick="switchAdminTab('students')">👥 Base des Élèves Inscrits</button>
+        <button class="admin-subtab" data-admintab="analytics" onclick="switchAdminTab('analytics')">📊 Statistiques par Série & Paiements</button>
+        <button class="admin-subtab" data-admintab="content" onclick="switchAdminTab('content')">📝 Publier un Sujet / Exercice</button>
+        <button class="admin-subtab" data-admintab="transactions" onclick="switchAdminTab('transactions')">💳 Journal des Paiements (1 000 F)</button>
+      </div>
+
+      <!-- Onglet Admin 1 : Liste des inscrits -->
+      <div id="admin-tab-students" class="admin-panel">
+        <p id="admin-students-count" style="font-weight:700;margin:0 0 0.5rem;"></p>
+        <p class="admin-note" style="font-size:0.84rem;color:#475569;background:#fff8e6;border-left:3px solid #c98a00;padding:0.6rem 0.8rem;border-radius:6px;margin:0 0 0.9rem;">ℹ️ Pour l'instant, MON BAC enregistre chaque compte sur le téléphone où l'élève s'inscrit : cette liste montre les comptes créés sur cet appareil. Pour voir tous les inscrits, de tous les téléphones, il faut le serveur (projet PHP sur ton hébergement).</p>
+        <div class="table-toolbar">
+          <input type="text" id="admin-search-student" placeholder="Rechercher un élève par nom, e-mail, ville..." oninput="renderAdminStudents()" />
+          <select id="admin-filter-serie" onchange="renderAdminStudents()">
+            <option value="ALL">Toutes les séries</option>
+            <option value="TSECO">TSECO</option>
+            <option value="TSE">TSE</option>
+            <option value="TSEXP">TSEXP</option>
+            <option value="TSS">TSS</option>
+            <option value="TLL">TLL</option>
+            <option value="TAL">TAL</option>
+            <option value="STG">STG</option>
+            <option value="STI">STI</option>
+            <option value="BAC-PRO">BAC-PRO</option>
+          </select>
+          <select id="admin-filter-pass" onchange="renderAdminStudents()">
+            <option value="ALL">Tous les statuts</option>
+            <option value="PAID">Pass Annuel Actif (1 000 F)</option>
+            <option value="FREE">Compte Gratuit</option>
+          </select>
+        </div>
+
+        <div class="table-responsive">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Candidat</th>
+                <th>Série & Ville</th>
+                <th>Contact</th>
+                <th>Inscription</th>
+                <th>Statut Pass (1 000 F)</th>
+                <th>Actions Admin</th>
+              </tr>
+            </thead>
+            <tbody id="admin-students-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Onglet Admin 2 : Statistiques -->
+      <div id="admin-tab-analytics" class="admin-panel hidden">
+        <div class="analytics-grid">
+          <div class="chart-box">
+            <h3>Répartition des candidats par Série</h3>
+            <div id="chart-series-bars" class="bar-chart-list"></div>
+          </div>
+          <div class="chart-box">
+            <h3>Répartition par Opérateur Mobile Money</h3>
+            <div id="chart-operators-bars" class="bar-chart-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Onglet Admin 3 : Ajouter du contenu -->
+      <div id="admin-tab-content" class="admin-panel hidden">
+        <form id="admin-add-content-form" class="admin-form-grid">
+          <h3>Ajouter un sujet, un exercice, un devoir, un cours, un sujet de trimestre ou un sujet en photo</h3>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Catégorie</label>
+              <select id="new-item-category">
+                <option value="annale">Sujet du Bac (annale)</option>
+                <option value="exercise">Exercice d'Entraînement</option>
+                <option value="homework">Devoir</option>
+                <option value="course">Cours</option>
+                <option value="term">Sujet de Trimestre</option>
+                <option value="photo">Sujet du Bac en photo</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Série</label>
+              <select id="new-item-serie">
+                <option value="TSECO">TSECO</option>
+                <option value="TSE">TSE</option>
+                <option value="TSEXP">TSEXP</option>
+                <option value="TSS">TSS</option>
+                <option value="TLL">TLL</option>
+                <option value="TAL">TAL</option>
+                <option value="STG">STG</option>
+                <option value="STI">STI</option>
+                <option value="BAC-PRO">BAC-PRO</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Matière</label>
+              <input type="text" id="new-item-subject" placeholder="Ex : Comptabilité" required />
+            </div>
+            <div class="form-group">
+              <label>Année / Niveau</label>
+              <input type="text" id="new-item-year" value="2026" required />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Titre du sujet ou de l'exercice</label>
+            <input type="text" id="new-item-title" placeholder="Ex : Amortissements et provisions — Cas pratique" required />
+          </div>
+          <div class="form-group hidden" id="new-item-term-group">
+            <label for="new-item-term">Trimestre</label>
+            <select id="new-item-term">
+              <option value="1">1er trimestre</option>
+              <option value="2">2e trimestre</option>
+              <option value="3">3e trimestre</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="new-item-coef">Coefficient de la matière (facultatif)</label>
+            <input type="number" id="new-item-coef" min="1" max="8" step="1" placeholder="Ex : 3 — règle le chronomètre de l'élève" />
+          </div>
+          <div class="form-row file-row">
+            <div class="form-group">
+              <label for="new-item-file">Fichier du sujet : PDF, Word ou photo(s)</label>
+              <input type="file" id="new-item-file" accept=".pdf,.doc,.docx,image/*" multiple />
+            </div>
+            <div class="form-group">
+              <label for="new-item-file-solution">Fichier du corrigé (facultatif, réservé au Pass)</label>
+              <input type="file" id="new-item-file-solution" accept=".pdf,.doc,.docx,image/*" multiple />
+            </div>
+          </div>
+          <p class="form-hint" id="admin-files-hint">Jusqu'à 10 fichiers de 20 Mo chacun (plusieurs photos pour un sujet de plusieurs pages). Pour l'instant, MON BAC enregistre dans le navigateur de cet appareil : les fichiers ajoutés ne sont visibles que d'ici. Avec l'hébergement et la base de données, ils seront partagés avec tous les élèves.</p>
+          <div class="form-group">
+            <label>Ou écris l'énoncé ici (facultatif si tu envoies un fichier)</label>
+            <textarea id="new-item-statement" rows="4" placeholder="Rédigez l'énoncé détaillé ici..."></textarea>
+          </div>
+          <div class="form-group">
+            <label>Corrigé détaillé & Barème (facultatif)</label>
+            <textarea id="new-item-solution" rows="4" placeholder="Rédigez la correction complète étape par étape..."></textarea>
+          </div>
+          <button type="submit" class="btn-primary-full">Publier immédiatement sur MON BAC</button>
+        </form>
+        <div id="admin-custom-list" class="custom-list"></div>
+      </div>
+
+      <!-- Onglet Admin 4 : Transactions -->
+      <div id="admin-tab-transactions" class="admin-panel hidden">
+        <div class="table-responsive">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Réf. Transaction</th>
+                <th>Candidat</th>
+                <th>Moyen de paiement</th>
+                <th>Montant</th>
+                <th>Date</th>
+                <th>Statut</th>
+              </tr>
+            </thead>
+            <tbody id="admin-transactions-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+
+    <!-- Pied de page -->
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div>
+          <strong>MON BAC</strong> — Portail Numérique des Candidats au Baccalauréat (Mali)
+        </div>
+        <div>
+          Pass Annuel : <strong>1 000 FCFA pour 12 mois</strong> • toutes les séries
+          • <a href="#" class="footer-link" onclick="openTerms(event)">Conditions d'utilisation</a>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ==================== MODALE VISIONNEUSE DE SUJET & CORRIGÉ ==================== -->
+  <div id="viewer-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-lg viewer-card">
+      <div class="viewer-topbar">
+        <div>
+          <span id="viewer-badge" class="badge-serie">TSECO • Mathématiques</span>
+          <h3 id="viewer-title">Titre du sujet</h3>
+        </div>
+        <div class="viewer-actions">
+          <div class="timer-box" id="viewer-timer-box" title="Chronomètre d'examen">
+            ⏱ <span id="exam-timer">03:00:00</span>
+            <button type="button" id="btn-timer-toggle" onclick="toggleTimer()">▶</button>
+          </div>
+          <button type="button" class="btn-outline-sm" onclick="printViewer()">🖨️ Imprimer</button>
+          <button type="button" class="modal-close" onclick="closeViewer()">&times;</button>
+        </div>
+      </div>
+
+      <div class="viewer-tabs">
+        <button type="button" id="tab-btn-statement" class="v-tab active" onclick="switchViewerTab('statement')">
+          📄 Sujet (gratuit)
+        </button>
+        <button type="button" id="tab-btn-solution" class="v-tab" onclick="switchViewerTab('solution')">
+          🔐 Corrigé
+        </button>
+      </div>
+
+      <div id="viewer-statement-pane" class="viewer-body"></div>
+
+      <div id="viewer-solution-pane" class="viewer-body hidden"></div>
+
+      <div class="viewer-footer">
+        <button type="button" id="btn-viewer-fav" class="btn-outline-sm" onclick="toggleCurrentFavorite()">⭐ Ajouter aux favoris</button>
+        <button type="button" id="btn-viewer-done" class="btn-primary-sm" onclick="toggleCurrentCompleted()">✅ Marquer comme révisé</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ESPACE DE TRAVAIL (RUBRIQUE EXERCICES) ==================== -->
+  <div id="work-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-lg viewer-card work-card">
+      <div class="viewer-topbar">
+        <div>
+          <span id="work-badge" class="badge-serie">TSE • Mathématiques</span>
+          <h3 id="work-title">Titre de l'exercice</h3>
+        </div>
+        <div class="viewer-actions">
+          <button type="button" class="modal-close" onclick="closeWorkspace()" aria-label="Fermer l'espace de travail">&times;</button>
+        </div>
+      </div>
+
+      <div class="work-timer" id="work-timer-card">
+        <div class="work-clock-row">
+          <div>
+            <div id="work-clock" class="work-clock" aria-live="off">03:00:00</div>
+            <div id="work-clock-note" class="work-clock-note"></div>
+          </div>
+          <div class="work-controls">
+            <button type="button" id="work-start" class="btn-primary-sm" onclick="workToggle()">▶ Démarrer</button>
+            <button type="button" id="work-reset" class="btn-outline-sm" onclick="workReset()" aria-label="Recommencer le chronomètre">↺</button>
+          </div>
+        </div>
+        <div class="work-bar"><div id="work-bar-fill" class="work-bar-fill"></div></div>
+        <div id="work-presets" class="work-presets"></div>
+      </div>
+
+      <div id="work-result" class="work-result hidden"></div>
+
+      <div class="viewer-tabs work-tabs">
+        <button type="button" id="work-tab-statement" class="v-tab active" onclick="workSwitchTab('statement')">📄 Sujet</button>
+        <button type="button" id="work-tab-copy" class="v-tab" onclick="workSwitchTab('copy')">✍️ Ma copie</button>
+        <button type="button" id="work-tab-solution" class="v-tab" onclick="workSwitchTab('solution')">🔐 Corrigé</button>
+      </div>
+
+      <div id="work-pane-statement" class="viewer-body"></div>
+
+      <div id="work-pane-copy" class="viewer-body copy-pane hidden">
+        <label for="work-text" class="form-hint">Écris ici ta rédaction et tes calculs. Ta copie est gardée sur cet appareil.</label>
+        <textarea id="work-text" rows="14" placeholder="Exercice 1 …" oninput="workTextChanged()"></textarea>
+        <div id="work-saved" class="link-note"></div>
+      </div>
+
+      <div id="work-pane-solution" class="viewer-body hidden"></div>
+
+      <div class="viewer-footer">
+        <button type="button" id="work-finish" class="btn-primary-sm" onclick="workFinish()">🏁 Terminer la séance</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODALE PAIEMENT PASS ANNUEL 1 000 FCFA ==================== -->
+  <div id="payment-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-md">
+      <div class="modal-header">
+        <h3>👑 Pass Annuel MON BAC</h3>
+        <button class="modal-close" onclick="closeModal('payment-modal')">&times;</button>
+      </div>
+
+      <div id="payment-form-view">
+        <div class="pass-offer-box">
+          <div class="pass-price-tag">1 000 FCFA <span>/ an</span></div>
+          <ul>
+            <li>✅ Accès à <strong>tous les corrigés</strong> disponibles sur MON BAC</li>
+            <li>✅ Corrigés des <strong>annales et exercices</strong>, à mesure qu'ils sont ajoutés</li>
+            <li>✅ Corrigés rédigés étape par étape, avec les méthodes à retenir</li>
+            <li>✅ Valable 12 mois sur ordinateur et téléphone</li>
+          </ul>
+        </div>
+
+        <form id="form-payment" onsubmit="processPayment(event)">
+          <label class="field-label">Choisissez votre moyen de paiement Mobile Money :</label>
+          <div class="payment-methods-grid">
+            <label class="pay-method selected">
+              <input type="radio" name="pay_operator" value="Orange Money Mali" checked />
+              <span>🟠 Orange Money</span>
+            </label>
+            <label class="pay-method">
+              <input type="radio" name="pay_operator" value="Moov Money Mali" />
+              <span>🔵 Moov Money</span>
+            </label>
+            <label class="pay-method">
+              <input type="radio" name="pay_operator" value="Wave Mali" />
+              <span>🐧 Wave</span>
+            </label>
+            <label class="pay-method">
+              <input type="radio" name="pay_operator" value="Carte Bancaire" />
+              <span>💳 Carte Visa/MC</span>
+            </label>
+          </div>
+
+          <div class="form-group">
+            <label>Numéro Mobile Money (+223)</label>
+            <input type="tel" id="pay-phone" placeholder="Ex : 76 12 34 56" required />
+          </div>
+
+          <button type="submit" class="btn-gold-full">Payer 1 000 FCFA et débloquer tous les corrigés</button>
+          <p class="terms-note">En payant, vous acceptez les <a href="#" onclick="openTerms(event)">conditions d'utilisation</a> (articles 4 et 5 : Pass Annuel et remboursement).</p>
+        </form>
+      </div>
+
+      <div id="payment-receipt-view" class="hidden receipt-box">
+        <div class="receipt-check">✅</div>
+        <h3>Paiement Validé — Pass Annuel Activé !</h3>
+        <p>Félicitations ! Tous les corrigés d'annales et d'exercices sont désormais débloqués pour 1 an.</p>
+        <div class="receipt-details" id="receipt-details"></div>
+        <button type="button" class="btn-primary-full" onclick="closeModal('payment-modal')">Commencer à consulter les corrigés</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODALE DÉTAIL ÉLÈVE (ADMIN) ==================== -->
+  <div id="student-detail-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3>Fiche Candidat</h3>
+        <button class="modal-close" onclick="closeModal('student-detail-modal')">&times;</button>
+      </div>
+      <div id="student-detail-body"></div>
+    </div>
+  </div>
+
+  <script src="data.js?v=20"></script>
+  <script src="config.js?v=20"></script>
+  <script src="supabase.js?v=20"></script>
+  <script src="app.js?v=20"></script>
+</body>
+</html>
