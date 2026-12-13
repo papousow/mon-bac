@@ -11,7 +11,6 @@ const SB = { configured: false, on: false, url: "", key: "", session: null, me: 
 })();
 
 const SB_SESSION_KEY = "monbac_sb_session";
-const SB_YEAR_MS = 365 * 24 * 3600 * 1000;
 
 // ---------- Session (gardée dans ce navigateur) ----------
 function sbLoadSession() {
@@ -38,6 +37,8 @@ function sbClearSession() {
 }
 
 // ---------- Appels réseau ----------
+const SB_TIMEOUT_MS = 20000;          // appels normaux : 20 s
+const SB_TIMEOUT_UPLOAD_MS = 120000;  // envoi de fichiers (admin) : 2 min
 function sbMsg(data) {
   if (!data) return "";
   if (typeof data === "string") return data;
@@ -51,15 +52,28 @@ async function sbRaw(path, opt = {}) {
     headers["Content-Type"] = "application/json";
     body = JSON.stringify(body);
   }
-  let res;
+  // Délai maximum : sans lui, un réseau qui ne répond plus laisse l'écran bloqué sans fin.
+  // Les envois de fichiers (corps binaire) ont plus de temps ; aucune relance automatique.
+  const method = opt.method || "GET";
+  const isUpload = body instanceof Blob || body instanceof ArrayBuffer;
+  const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+  const limit = opt.timeout || (isUpload ? SB_TIMEOUT_UPLOAD_MS : SB_TIMEOUT_MS);
+  let timedOut = false;
+  const timer = ctrl ? setTimeout(() => { timedOut = true; ctrl.abort(); }, limit) : null;
+  let res, text;
   try {
-    res = await fetch(SB.url + path, { method: opt.method || "GET", headers, body });
+    res = await fetch(SB.url + path, { method, headers, body, signal: ctrl ? ctrl.signal : undefined });
+    text = await res.text();
   } catch (e) {
-    const err = new Error("Impossible de joindre MON BAC. Vérifie ta connexion Internet.");
+    const err = new Error(timedOut
+      ? (method === "GET" ? "Réseau lent, réessaie dans un instant." : "Réseau lent. Vérifie si ton action est bien enregistrée avant de recommencer.")
+      : "Impossible de joindre MON BAC. Vérifie ta connexion Internet.");
     err.network = true;
+    if (timedOut) err.timeout = true;
     throw err;
+  } finally {
+    if (timer) clearTimeout(timer);
   }
-  const text = await res.text();
   let data = null;
   if (text) { try { data = JSON.parse(text); } catch (e) { data = text; } }
   if (!res.ok) {
@@ -142,6 +156,7 @@ function sbRemoveFiles(bucket, paths) {
 // Ouvre un fichier privé dans un nouvel onglet (le lien est temporaire).
 async function sbOpenFile(bucket, path) {
   const w = window.open("about:blank", "_blank");
+  if (w) { try { w.opener = null; } catch (e) { /* rien */ } }
   if (w) { try { w.document.write("<p style=\"font:16px sans-serif;padding:1rem\">Ouverture du fichier…</p>"); } catch (e) { /* rien */ } }
   try {
     const url = await sbSignedUrl(bucket, path);
@@ -603,7 +618,6 @@ async function sbAdminReload() {
   renderAdminDashboard();
   sbAdminBadges();
 }
-const sbPassEnd = () => new Date(Date.now() + SB_YEAR_MS).toISOString();
 
 async function sbAdminTogglePass(id) {
   const s = allStudents.find(x => x.id === id);
@@ -618,7 +632,8 @@ async function sbAdminTogglePass(id) {
         if (Date.parse(r.ends_at) > limit) await sbPatch("passes", `id=eq.${r.id}`, { ends_at: new Date(Date.parse(r.starts_at) + 1000).toISOString() });
       }
     } else {
-      await sbInsert("passes", { user_id: id, source: "admin", ends_at: sbPassEnd(), granted_by: currentUser.id });
+      // Une seule opération côté serveur : heure du serveur, jamais deux Pass pour un double appui.
+      await sbApi("/rest/v1/rpc/admin_grant_pass", { method: "POST", body: { p_user: id } });
     }
     await sbAdminReload();
   } catch (err) { alert(sbAuthMessage(err)); }
@@ -640,11 +655,12 @@ async function sbAdminPayment(id, action) {
   try {
     if (action === "validate") {
       if (!confirm(`Valider le paiement de ${tx.studentName} (${tx.operator}, ${tx.payerPhone}) et activer son Pass pour 12 mois ?`)) return;
-      await sbInsert("passes", { user_id: tx.userId, source: "payment", payment_id: id, ends_at: sbPassEnd(), granted_by: currentUser.id });
-      await sbPatch("payments", `id=eq.${id}`, { status: "paid", paid_at: new Date().toISOString() });
+      // Une seule opération côté serveur : paiement marqué payé + Pass créé ensemble, avec l'heure du serveur.
+      // Un second appui (ou un autre appareil) ne crée jamais un deuxième Pass.
+      await sbApi("/rest/v1/rpc/admin_validate_payment", { method: "POST", body: { p_payment: id } });
     } else {
       if (!confirm(`Refuser la demande de ${tx.studentName} ?`)) return;
-      await sbPatch("payments", `id=eq.${id}`, { status: "failed" });
+      await sbApi("/rest/v1/rpc/admin_refuse_payment", { method: "POST", body: { p_payment: id } });
     }
     await sbAdminReload();
   } catch (err) { alert(sbAuthMessage(err)); }
