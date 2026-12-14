@@ -2189,3 +2189,115 @@ a.btn-as-link {
 .chat-bubble.me { align-self: flex-end; background: #dbeafe; border: 1px solid #bfdbfe; }
 .chat-bubble time { display: block; margin-top: 0.2rem; }
 .chat-reply { display: flex; flex-direction: column; gap: 0.5rem; }
+
+/* ==================== v25 : menu à gauche (bouton 3 traits) ==================== */
+/* Ordinateur : la barre horizontale reste telle quelle, les éléments du tiroir sont cachés. */
+.menu-toggle, .drawer-overlay, .drawer-head, .drawer-label, .drawer-foot { display: none; }
+.pass-short { display: none; }
+.topbar-left { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
+
+@media (max-width: 900px) {
+  /* Barre du haut : une seule ligne, toujours accessible (le menu reste à portée du pouce) */
+  .topbar { position: sticky; top: 0; }
+  .topbar-inner { flex-wrap: nowrap; gap: 0.6rem; padding: 0.55rem 0.8rem; }
+  .topbar-left { flex: 1 1 auto; gap: 0.6rem; }
+  .brand-group { gap: 0.55rem; min-width: 0; }
+  .logo-mark { flex: 0 0 auto; }
+  .brand-title { font-size: 1.05rem; white-space: nowrap; }
+  .brand-tag { display: none; }
+  .user-controls { flex: 0 0 auto; gap: 0.5rem; }
+  /* Le Pass reste visible en haut, en version courte ; le détail est dans le menu */
+  .user-controls #badge-pass-active { display: none; }
+  #btn-upgrade-banner { min-height: 44px; padding: 0.45rem 0.7rem; white-space: nowrap; }
+  #btn-upgrade-banner .pass-full { display: none; }
+  #btn-upgrade-banner .pass-short { display: inline; }
+  .user-pill { padding: 0.3rem 0.55rem; gap: 0.4rem; min-height: 44px; }
+  #user-display-name { max-width: 6.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* Le bouton 3 traits */
+  .menu-toggle {
+    display: inline-flex; align-items: center; justify-content: center; position: relative;
+    flex: 0 0 auto; width: 46px; height: 46px; padding: 0; border-radius: 12px; cursor: pointer;
+    background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.2);
+  }
+  .menu-bars { display: flex; flex-direction: column; gap: 5px; }
+  .menu-bars i { display: block; width: 22px; height: 3px; border-radius: 2px; background: var(--white); }
+  .menu-dot {
+    position: absolute; top: 6px; right: 6px; width: 11px; height: 11px; border-radius: 50%;
+    background: var(--gold-500); border: 2px solid var(--emerald-950);
+  }
+  .menu-dot.hidden { display: none; }
+
+  /* Fond assombri derrière le tiroir */
+  .drawer-overlay {
+    display: block; position: fixed; inset: 0; z-index: 59; background: rgba(2, 20, 15, 0.58);
+    opacity: 0; visibility: hidden; transition: opacity 0.22s ease, visibility 0s linear 0.22s;
+  }
+  body.drawer-open .drawer-overlay { opacity: 1; visibility: visible; transition: opacity 0.22s ease, visibility 0s; }
+  body.drawer-open { overflow: hidden; }
+
+  /* Le menu des rubriques devient un tiroir à gauche */
+  #student-nav {
+    position: fixed; top: 0; left: 0; bottom: 0; z-index: 60;
+    width: min(86vw, 330px); max-width: none; box-sizing: border-box;
+    flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0.2rem;
+    overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+    padding: 0 0.7rem calc(1rem + env(safe-area-inset-bottom));
+    background: var(--emerald-950); color: var(--white);
+    box-shadow: 10px 0 36px rgba(0, 0, 0, 0.4);
+    transform: translateX(-104%); visibility: hidden;
+    transition: transform 0.25s ease, visibility 0s linear 0.25s;
+  }
+  body.drawer-open #student-nav { transform: none; visibility: visible; transition: transform 0.25s ease, visibility 0s; }
+
+  .drawer-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 0.6rem;
+    position: sticky; top: 0; z-index: 1; margin: 0 -0.7rem 0.4rem; padding: 0.9rem 0.8rem 0.8rem;
+    background: var(--emerald-950); border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .drawer-person { display: flex; align-items: center; gap: 0.65rem; min-width: 0; }
+  .drawer-person .avatar-circle { width: 40px; height: 40px; font-size: 0.9rem; flex: 0 0 auto; }
+  .drawer-person strong { display: block; font-size: 0.98rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .drawer-person small { display: block; color: var(--gold-300); font-size: 0.78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .drawer-person > div { min-width: 0; }
+  .drawer-close {
+    flex: 0 0 auto; width: 44px; height: 44px; border-radius: 12px; cursor: pointer; font-size: 1.15rem;
+    background: rgba(255, 255, 255, 0.1); color: var(--white); border: 1px solid rgba(255, 255, 255, 0.18);
+  }
+  .drawer-label { display: block; margin: 0.9rem 0.4rem 0.2rem; font-size: 0.8rem; font-weight: 700; color: var(--gold-300); }
+
+  #student-nav .nav-btn {
+    /* pas de « transition: all » : elle ferait aussi glisser la visibilité et refuserait le focus à l'ouverture */
+    transition: background-color 0.2s, color 0.2s, border-color 0.2s;
+    display: flex; align-items: center; justify-content: flex-start; text-align: left; white-space: normal;
+    width: 100%; min-height: 48px; padding: 0.7rem 0.9rem; font-size: 0.97rem; border-radius: 12px;
+  }
+  #student-nav .nav-btn.hidden { display: none; }
+  #student-nav .nav-btn.active { background: var(--emerald-800); border-color: rgba(251, 191, 36, 0.45); }
+
+  .drawer-foot {
+    display: flex; flex-direction: column; gap: 0.6rem; margin-top: 1.1rem; padding-top: 1rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .drawer-foot .btn-gold-sm { width: 100%; min-height: 48px; font-size: 0.95rem; }
+  .drawer-foot .badge-pass { text-align: center; }
+  .drawer-foot .badge-pass.hidden, .drawer-foot .btn-gold-sm.hidden { display: none; }
+  .drawer-logout {
+    width: 100%; min-height: 48px; border-radius: 12px; cursor: pointer; font: inherit; font-weight: 600;
+    background: transparent; color: #fecaca; border: 1px solid rgba(254, 202, 202, 0.4);
+  }
+}
+
+@media (max-width: 520px) {
+  /* Petit écran : seul l'avatar reste dans la barre, le nom est dans le menu */
+  #user-display-name, .user-pill > span:last-child { display: none; }
+  .user-pill { padding: 0.25rem; }
+}
+@media (max-width: 350px) {
+  .brand-title { font-size: 0.95rem; }
+  #btn-upgrade-banner { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #student-nav, .drawer-overlay { transition: none !important; }
+}

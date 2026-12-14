@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=24" />
+  <link rel="stylesheet" href="styles.css?v=25" />
   <link rel="icon" href="data:,">
 </head>
 <body>
@@ -334,15 +334,34 @@
     <!-- Barre de navigation -->
     <header class="topbar">
       <div class="topbar-inner">
-        <div class="brand-group" onclick="switchMainView('catalog')">
-          <div class="logo-mark">MB</div>
-          <div>
-            <span class="brand-title">MON BAC</span>
-            <span class="brand-tag">Mali • Édition 2026</span>
+        <div class="topbar-left">
+          <button type="button" id="menu-toggle" class="menu-toggle" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="student-nav" onclick="toggleDrawer()">
+            <span class="menu-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span id="menu-dot" class="menu-dot hidden" aria-hidden="true"></span>
+          </button>
+          <div class="brand-group" onclick="switchMainView('catalog')">
+            <div class="logo-mark">MB</div>
+            <div>
+              <span class="brand-title">MON BAC</span>
+              <span class="brand-tag">Mali • Édition 2026</span>
+            </div>
           </div>
         </div>
 
-        <nav class="main-nav" id="student-nav">
+        <div class="drawer-overlay" id="drawer-overlay" onclick="closeDrawer()"></div>
+
+        <nav class="main-nav" id="student-nav" aria-label="Menu principal">
+          <div class="drawer-head">
+            <div class="drawer-person">
+              <span id="drawer-avatar" class="avatar-circle">EL</span>
+              <div>
+                <strong id="drawer-name">Élève</strong>
+                <small id="drawer-meta">Série TSECO</small>
+              </div>
+            </div>
+            <button type="button" class="drawer-close" aria-label="Fermer le menu" onclick="closeDrawer()">✕</button>
+          </div>
+          <p class="drawer-label">Sujets du Bac</p>
           <button class="nav-btn active" data-view="catalog" onclick="switchMainView('catalog')">
             📚 Annales du Bac
           </button>
@@ -352,6 +371,7 @@
           <button class="nav-btn" data-view="exercises" onclick="switchMainView('exercises')">
             ✍️ Exercices
           </button>
+          <p class="drawer-label">Réviser</p>
           <button class="nav-btn" data-view="homeworks" onclick="switchMainView('homeworks')">
             📝 Devoirs
           </button>
@@ -364,17 +384,25 @@
           <button class="nav-btn" data-view="favorites" onclick="switchMainView('favorites')">
             ⭐ Mes Révisions (<span id="fav-count">0</span>)
           </button>
+          <p class="drawer-label" id="drawer-label-space">Mon espace</p>
           <button class="nav-btn hidden" id="nav-messages" data-view="messages" onclick="switchMainView('messages')">
             ✉️ Messagerie<span id="msg-badge" class="msg-badge hidden" aria-label="messages non lus">0</span>
           </button>
           <button class="nav-btn admin-only hidden" data-view="admin" onclick="switchMainView('admin')">
             🛡️ Tableau de Bord Admin<span id="admin-nav-badge" class="msg-badge hidden" aria-label="à traiter">0</span>
           </button>
+          <div class="drawer-foot">
+            <button type="button" id="drawer-pass-btn" class="btn-gold-sm" onclick="closeDrawer(false); openModal('payment-modal')">
+              👑 Pass Annuel • 1 000 FCFA
+            </button>
+            <span id="drawer-pass-badge" class="badge-pass hidden">✅ Pass Annuel Actif</span>
+            <button type="button" class="drawer-logout" onclick="closeDrawer(false); logoutUser()">🚪 Se déconnecter</button>
+          </div>
         </nav>
 
         <div class="user-controls">
-          <button id="btn-upgrade-banner" class="btn-gold-sm" onclick="openModal('payment-modal')">
-            👑 Pass Annuel • 1 000 FCFA
+          <button id="btn-upgrade-banner" class="btn-gold-sm" onclick="openModal('payment-modal')" aria-label="Pass Annuel, 1 000 FCFA">
+            👑 <span class="pass-full">Pass Annuel • 1 000 FCFA</span><span class="pass-short">Pass</span>
           </button>
           <span id="badge-pass-active" class="badge-pass hidden">✅ Pass Annuel Actif</span>
 
@@ -991,11 +1019,11 @@
           <div class="payment-methods-grid">
             <label class="pay-method selected">
               <input type="radio" name="pay_operator" value="Orange Money Mali" checked />
-              <img class="pay-logo" src="logos/orange-money.png?v=24" alt="" width="112" height="31" /><span>Orange Money</span>
+              <img class="pay-logo" src="logos/orange-money.png?v=25" alt="" width="112" height="31" /><span>Orange Money</span>
             </label>
             <label class="pay-method">
               <input type="radio" name="pay_operator" value="Wave Mali" />
-              <img class="pay-logo" src="logos/wave.png?v=24" alt="" width="36" height="36" /><span>Wave</span>
+              <img class="pay-logo" src="logos/wave.png?v=25" alt="" width="36" height="36" /><span>Wave</span>
             </label>
             <label class="pay-method">
               <input type="radio" name="pay_operator" value="Carte Bancaire" />
@@ -1034,9 +1062,9 @@
     </div>
   </div>
 
-  <script src="data.js?v=24"></script>
-  <script src="config.js?v=24"></script>
-  <script src="supabase.js?v=24"></script>
-  <script src="app.js?v=24"></script>
+  <script src="data.js?v=25"></script>
+  <script src="config.js?v=25"></script>
+  <script src="supabase.js?v=25"></script>
+  <script src="app.js?v=25"></script>
 </body>
 </html>

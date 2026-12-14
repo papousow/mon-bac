@@ -173,6 +173,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initAuthCanvas();
   initAuthTabs();
   initPaymentMethodStyling();
+  initDrawer();
 
   // Mode serveur (Supabase) : la session et les données viennent du serveur, pas du navigateur.
   if (SB.on) { sbBoot(); return; }
@@ -573,6 +574,7 @@ function hideAuthAlert() {
 function enterApp() {
   document.getElementById("auth-gate").classList.add("hidden");
   document.getElementById("app-shell").classList.remove("hidden");
+  window.scrollTo(0, 0); // on arrive en haut, même si l'écran de connexion était défilé
 
   updateTopbarUI();
   renderCatalog();
@@ -692,7 +694,88 @@ function updateTopbarUI() {
     activeBadge.classList.add("hidden");
   }
 
+  // Le même état dans le menu de gauche (nom, série, Pass).
+  const setText = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
+  setText("drawer-avatar", initials);
+  setText("drawer-name", currentUser.name);
+  setText("drawer-meta", document.getElementById("dd-meta").textContent);
+  const dPass = document.getElementById("drawer-pass-btn");
+  const dBadge = document.getElementById("drawer-pass-badge");
+  if (dPass) dPass.classList.toggle("hidden", upgradeBtn.classList.contains("hidden"));
+  if (dBadge) { dBadge.textContent = activeBadge.textContent; dBadge.classList.toggle("hidden", activeBadge.classList.contains("hidden")); }
+
   updateProgressStats();
+}
+
+// ==================== MENU À GAUCHE (bouton 3 traits) ====================
+const DRAWER_QUERY = "(max-width: 900px)";
+function drawerIsOpen() { return document.body.classList.contains("drawer-open"); }
+function openDrawer() {
+  if (!window.matchMedia(DRAWER_QUERY).matches || drawerIsOpen()) return;
+  const dd = document.getElementById("user-dropdown"); if (dd) dd.classList.add("hidden");
+  document.body.classList.add("drawer-open");
+  const t = document.getElementById("menu-toggle");
+  if (t) { t.setAttribute("aria-expanded", "true"); t.setAttribute("aria-label", "Fermer le menu"); }
+  // Le focus entre dans le menu : tout de suite si possible, sinon à l'image suivante
+  // (le tiroir vient juste de devenir visible, le navigateur refuse parfois le focus dans la même image).
+  const focusIn = () => {
+    const first = document.querySelector("#student-nav .nav-btn.active") || document.querySelector("#student-nav .drawer-close");
+    if (first) { try { first.focus({ preventScroll: true }); } catch (e) { first.focus(); } }
+  };
+  focusIn();
+  if (!document.activeElement || !document.activeElement.closest("#student-nav")) {
+    requestAnimationFrame(() => { if (drawerIsOpen()) focusIn(); });
+  }
+}
+// refocus = true : le focus revient sur le bouton 3 traits (fermeture au clavier ou par la croix)
+function closeDrawer(refocus) {
+  if (!drawerIsOpen()) return;
+  document.body.classList.remove("drawer-open");
+  const t = document.getElementById("menu-toggle");
+  if (t) {
+    t.setAttribute("aria-expanded", "false"); t.setAttribute("aria-label", "Ouvrir le menu");
+    if (refocus !== false) { try { t.focus({ preventScroll: true }); } catch (e) { t.focus(); } }
+  }
+}
+function toggleDrawer() { if (drawerIsOpen()) closeDrawer(); else openDrawer(); }
+// Un point doré sur le bouton quand il y a quelque chose à voir dans le menu (messages, paiements à traiter).
+function refreshMenuDot() {
+  // « Mon espace » ne s'affiche que s'il y a au moins une entrée dessous (messagerie, administration).
+  const space = document.getElementById("drawer-label-space");
+  if (space) {
+    const any = ["nav-messages"].map(id => document.getElementById(id)).concat([...document.querySelectorAll("#student-nav .admin-only")])
+      .some(b => b && !b.classList.contains("hidden"));
+    space.classList.toggle("hidden", !any);
+  }
+  const dot = document.getElementById("menu-dot"); if (!dot) return;
+  const seen = ["msg-badge", "admin-nav-badge"].some(id => {
+    const b = document.getElementById(id); return b && !b.classList.contains("hidden") && b.textContent.trim() !== "" && b.textContent.trim() !== "0";
+  });
+  dot.classList.toggle("hidden", !seen);
+  const t = document.getElementById("menu-toggle");
+  if (t && !drawerIsOpen()) t.setAttribute("aria-label", seen ? "Ouvrir le menu (il y a du nouveau)" : "Ouvrir le menu");
+}
+function initDrawer() {
+  document.addEventListener("keydown", (e) => {
+    if (!drawerIsOpen()) return;
+    if (e.key === "Escape") { closeDrawer(); return; }
+    if (e.key !== "Tab") return;
+    // Le focus reste dans le menu tant qu'il est ouvert.
+    const items = [...document.querySelectorAll("#student-nav button")].filter(b => b.offsetParent !== null || b === document.activeElement);
+    if (!items.length) return;
+    const first = items[0], last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    else if (!items.includes(document.activeElement)) { e.preventDefault(); first.focus(); }
+  });
+  const mq = window.matchMedia(DRAWER_QUERY);
+  const onChange = () => { if (!mq.matches) closeDrawer(false); };
+  if (mq.addEventListener) mq.addEventListener("change", onChange); else if (mq.addListener) mq.addListener(onChange);
+  const nav = document.getElementById("student-nav");
+  if (nav && window.MutationObserver) {
+    new MutationObserver(refreshMenuDot).observe(nav, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class"] });
+  }
+  refreshMenuDot();
 }
 
 function toggleUserDropdown() {
@@ -712,6 +795,7 @@ function toggleDemoPass() {
 }
 
 function logoutUser() {
+  closeDrawer(false);
   closeAnyViewer();
   if (SB.on) sbSignOut();
   localStorage.removeItem("monbac_current_user");
@@ -725,13 +809,13 @@ function logoutUser() {
 
 // ==================== NAVIGATION PRINCIPALE ====================
 function switchMainView(viewName) {
+  const fromMenu = drawerIsOpen();
+  closeDrawer(false);
   document.querySelectorAll(".main-section").forEach(sec => sec.classList.add("hidden"));
   document.querySelectorAll(".nav-btn").forEach(btn => {
-    const on = btn.dataset.view === viewName;
-    btn.classList.toggle("active", on);
-    // Sur téléphone le menu défile : l'onglet choisi reste visible.
-    if (on && btn.scrollIntoView) { try { btn.scrollIntoView({ inline: "nearest", block: "nearest" }); } catch (e) {} }
+    btn.classList.toggle("active", btn.dataset.view === viewName);
   });
+  if (fromMenu) window.scrollTo(0, 0); // choix fait dans le menu : on arrive en haut de la rubrique
 
   const target = document.getElementById("view-" + viewName);
   if (target) target.classList.remove("hidden");
