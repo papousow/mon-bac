@@ -586,6 +586,9 @@ function enterApp() {
   window.scrollTo(0, 0); // on arrive en haut, même si l'écran de connexion était défilé
 
   updateTopbarUI();
+  document.getElementById("filter-serie").value = homeDefaultSerie();
+  document.getElementById("filter-subject").value = "ALL";
+  document.getElementById("search-input").value = "";
   renderCatalog();
   renderExerciseSection();
   renderFavorites();
@@ -1062,93 +1065,174 @@ function cleanSummary(t) {
   return String(t || "").replace(/\s*Sans corrigé\.?/gi, "").trim();
 }
 
-// ==================== CATALOGUE DES ANNALES ====================
+// ==================== ACCUEIL : SÉRIE → MATIÈRES → SUJETS (v37) ====================
+// L'accueil montre la série choisie, puis ses matières en cartes ; une matière s'ouvre sur ses sujets rangés par type.
+// Annales, exercices, devoirs, trimestre, cours et photos sont réunis ici (les rubriques du menu restent des raccourcis).
+const HOME_SECTIONS = [
+  { key: "bac", label: "Annales du Bac", kinds: ["bac"] },
+  { key: "blanc", label: "Bacs blancs", kinds: ["blanc"] },
+  { key: "composition", label: "Compositions", kinds: ["composition"] },
+  { key: "exercices", label: "Exercices", kinds: ["exercices", "recueil"] },
+  { key: "devoir", label: "Devoirs", kinds: ["devoir"] },
+  { key: "trimestre", label: "Trimestre", kinds: ["trimestre"] },
+  { key: "photo", label: "Sujets en photo", kinds: ["photo"] },
+  { key: "cours", label: "Cours", kinds: ["cours"] }
+];
+const HOME_ICONS = { "Mathématiques": "📐", "Mathématiques financières": "💶", "Comptabilité": "🧾", "Économie": "📈", "Anglais": "🗣️", "Philosophie": "💭", "Français": "📖", "Physique": "⚛️", "Physique-Chimie": "⚗️", "SVT": "🌿", "Histoire-Géographie": "🌍" };
+const HOME_PAGE = 12;
+let homeOpen = {};   // « série|matière|type » → ouvert (true) ou fermé (false), choix de l'élève
+let homeLimits = {}; // « série|matière|type » → nombre de fiches affichées
+
+function homeAllItems() { return [...shownAnnales(), ...shownExercises(), ...shownRubriques()]; }
+function homeDefaultSerie() { return mpSerie() || SERIE_ORDER[0] || "TSECO"; }
+function homeSubjects(items) {
+  const m = new Map();
+  items.forEach(i => {
+    const k = i.subject || "Autres";
+    const r = m.get(k) || { name: k, total: 0, sols: 0, done: 0 };
+    r.total += 1;
+    if (hasSolutionContent(i)) r.sols += 1;
+    if (completed.includes(i.id)) r.done += 1;
+    m.set(k, r);
+  });
+  return [...m.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, "fr"));
+}
+function homeSections(items) {
+  const known = new Set(HOME_SECTIONS.flatMap(s => s.kinds));
+  const out = HOME_SECTIONS.map(s => ({ key: s.key, label: s.label, items: items.filter(i => s.kinds.includes(kindOf(i))) }));
+  const rest = items.filter(i => !known.has(kindOf(i)));
+  if (rest.length) out.push({ key: "autres", label: "Autres sujets", items: rest });
+  return out.filter(s => s.items.length).map(s => ({ key: s.key, label: s.label, items: s.items.sort(cmpItems) }));
+}
+function homeScrollTop() {
+  const el = document.getElementById("catalog-serie-pills");
+  if (el) window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + window.scrollY - 76));
+}
+
 function quickSelectSerie(serie) {
   document.getElementById("filter-serie").value = serie;
   document.getElementById("filter-subject").value = "ALL";
-  document.getElementById("filter-year").value = "ALL";
-  document.querySelectorAll("#catalog-serie-pills .serie-pill").forEach(btn => {
-    btn.classList.toggle("active", btn.dataset.serie === serie);
-  });
+  document.getElementById("search-input").value = "";
   renderCatalog();
 }
-
-// Les listes « matière » et « année » ne montrent que ce qui existe pour la série choisie.
-function syncCatalogFilters() {
-  const serie = document.getElementById("filter-serie").value;
-  const subjEl = document.getElementById("filter-subject");
-  const yearEl = document.getElementById("filter-year");
-  const bySerie = shownAnnales().filter(i => serie === "ALL" || i.serie === serie);
-  const subjects = [...new Set(bySerie.map(i => i.subject))].sort((a, b) => a.localeCompare(b, "fr"));
-  let subject = subjEl.value;
-  if (subject !== "ALL" && !subjects.includes(subject)) subject = "ALL";
-  const countOf = s => bySerie.filter(i => i.subject === s).length;
-  subjEl.innerHTML = optionHtml("ALL", "Toutes les matières", subject === "ALL") +
-    subjects.map(s => optionHtml(s, `${s} (${countOf(s)})`, s === subject)).join("");
-
-  const bySubject = bySerie.filter(i => subject === "ALL" || i.subject === subject);
-  const years = [...new Set(bySubject.map(i => i.year).filter(Boolean))].sort((a, b) => (parseInt(b, 10) || 0) - (parseInt(a, 10) || 0));
-  let year = yearEl.value;
-  if (year !== "ALL" && !years.includes(year)) year = "ALL";
-  yearEl.innerHTML = optionHtml("ALL", "Toutes les années", year === "ALL") +
-    years.map(y => optionHtml(y, y, y === year)).join("");
-
-  document.querySelectorAll("#catalog-serie-pills .serie-pill").forEach(btn => {
-    btn.classList.toggle("active", btn.dataset.serie === serie);
-  });
-  const pills = document.getElementById("catalog-subject-pills");
-  const pillsShown = serie !== "ALL" && subjects.length >= 2;
-  // La liste « matière » ne sert que quand les pastilles de matière ne sont pas affichées.
-  subjEl.classList.toggle("hidden", pillsShown);
-  const filtersBox = document.querySelector("#view-catalog .filters-panel");
-  if (filtersBox) filtersBox.classList.toggle("fp-compact", pillsShown);
-  if (!pillsShown) {
-    pills.innerHTML = "";
-  } else {
-    pills.innerHTML = `<button type="button" class="subj-pill ${subject === "ALL" ? "active" : ""}" data-v="ALL" onclick="pickCatalogSubject(this.dataset.v)">Toutes les matières (${bySerie.length})</button>` +
-      subjects.map(s => `<button type="button" class="subj-pill ${s === subject ? "active" : ""}" data-v="${esc(s)}" onclick="pickCatalogSubject(this.dataset.v)">${esc(s)} (${countOf(s)})</button>`).join("");
-  }
+// Ouvre la page d'une matière (depuis une carte ou depuis « Mon parcours »).
+function openMatiere(serie, subject) {
+  document.getElementById("search-input").value = "";
+  document.getElementById("filter-serie").value = SERIES_LIST.some(x => x.code === serie) ? serie : homeDefaultSerie();
+  renderCatalog();                                   // construit la liste des matières de cette série
+  pickCatalogSubject(subject || "ALL");
 }
-
 function pickCatalogSubject(value) {
-  document.getElementById("filter-subject").value = value;
+  const el = document.getElementById("filter-subject");
+  el.value = value;
+  if (el.value !== value) el.value = "ALL";
   renderCatalog();
+  homeScrollTop();
 }
-
+function homeToggle(el) { homeOpen[el.dataset.key] = el.open; }
+function homeMore(key) { homeLimits[key] = (homeLimits[key] || HOME_PAGE) + HOME_PAGE; renderCatalog(true); }
 function showMoreCatalog() {
   catalogLimit += PAGE_SIZE;
   renderCatalog(true);
 }
 
+function homeSubjectCard(s) {
+  const p = s.total ? Math.round(s.done / s.total * 100) : 0;
+  const sols = s.sols ? `${s.sols} corrigé${s.sols > 1 ? "s" : ""}` : "corrigés bientôt";
+  return `<button type="button" class="home-subj" data-v="${esc(s.name)}" onclick="pickCatalogSubject(this.dataset.v)">
+    <span class="hs-ico" aria-hidden="true">${HOME_ICONS[s.name] || "📚"}</span>
+    <span class="hs-name">${esc(s.name)}</span>
+    <span class="hs-meta">${s.total} sujet${s.total > 1 ? "s" : ""} · ${sols}</span>
+    <span class="hs-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}" aria-label="Révisé : ${s.done} sur ${s.total}"><i style="width:${p}%"></i></span>
+  </button>`;
+}
+
 function renderCatalog(keepPage) {
   if (keepPage !== true) catalogLimit = PAGE_SIZE;
-  syncCatalogFilters();
+  const serieEl = document.getElementById("filter-serie");
+  const subjEl = document.getElementById("filter-subject");
+  let serie = serieEl.value;
+  if (!SERIES_LIST.some(x => x.code === serie)) serie = homeDefaultSerie();
   const query = document.getElementById("search-input").value.toLowerCase().trim();
-  const serie = document.getElementById("filter-serie").value;
-  const subject = document.getElementById("filter-subject").value;
-  const year = document.getElementById("filter-year").value;
-
-  const filtered = shownAnnales().filter(item => {
-    const hay = `${item.title} ${item.summary} ${item.subject} ${item.serie} ${item.year}`.toLowerCase();
-    const matchQuery = !query || hay.includes(query);
-    const matchSerie = serie === "ALL" || item.serie === serie;
-    const matchSubj = subject === "ALL" || item.subject === subject;
-    const matchYear = year === "ALL" || item.year === year;
-    return matchQuery && matchSerie && matchSubj && matchYear;
-  }).sort(cmpItems);
-
-  document.getElementById("catalog-count").textContent = `${filtered.length} sujet${filtered.length > 1 ? "s" : ""}`;
+  const box = document.getElementById("home-matieres");
   const grid = document.getElementById("subjects-grid");
   const more = document.getElementById("catalog-more");
-  if (filtered.length === 0) {
-    grid.innerHTML = `<p>Aucune annale trouvée pour ces critères.</p>`;
-    more.innerHTML = "";
+  const count = document.getElementById("catalog-count");
+  const pills = document.getElementById("catalog-serie-pills");
+  const all = homeAllItems();
+
+  // Recherche : toutes les séries et tous les types, en liste.
+  if (query) {
+    pills.classList.add("hidden");
+    box.innerHTML = "";
+    const filtered = all.filter(item => {
+      const hay = `${item.title} ${item.summary} ${item.subject} ${item.serie} ${item.year} ${KIND_LABEL[kindOf(item)] || ""}`.toLowerCase();
+      return hay.includes(query);
+    }).sort(cmpItems);
+    count.classList.remove("hidden");
+    count.textContent = `${filtered.length} sujet${filtered.length > 1 ? "s" : ""} trouvé${filtered.length > 1 ? "s" : ""}`;
+    if (!filtered.length) {
+      grid.innerHTML = `<p>Aucun sujet trouvé. Essaie un autre mot (une matière, une année, un thème).</p>`;
+      more.innerHTML = "";
+      return;
+    }
+    grid.innerHTML = filtered.slice(0, catalogLimit).map(item => createExamCardHTML(item)).join("");
+    more.innerHTML = filtered.length > catalogLimit
+      ? `<button type="button" class="btn-outline-sm" onclick="showMoreCatalog()">Afficher plus (${filtered.length - catalogLimit} restants)</button>`
+      : "";
     return;
   }
-  grid.innerHTML = filtered.slice(0, catalogLimit).map(item => createExamCardHTML(item)).join("");
-  more.innerHTML = filtered.length > catalogLimit
-    ? `<button type="button" class="btn-outline-sm" onclick="showMoreCatalog()">Afficher plus (${filtered.length - catalogLimit} restants)</button>`
-    : "";
+
+  pills.classList.remove("hidden");
+  grid.innerHTML = "";
+  more.innerHTML = "";
+  count.classList.add("hidden");
+  count.textContent = "";
+
+  const items = all.filter(i => i.serie === serie);
+  const subjects = homeSubjects(items);
+  let subject = subjEl.value;
+  if (subjects.length === 1) subject = subjects[0].name;
+  else if (!subjects.some(s => s.name === subject)) subject = "ALL";
+
+  // Les listes cachées gardent l'état (série, matière) ; les pastilles de série suivent.
+  serieEl.value = serie;
+  subjEl.innerHTML = optionHtml("ALL", "Toutes les matières", subject === "ALL") +
+    subjects.map(s => optionHtml(s.name, s.name, s.name === subject)).join("");
+  document.querySelectorAll("#catalog-serie-pills .serie-pill").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.serie === serie);
+  });
+
+  if (!subjects.length) {
+    box.innerHTML = `<p class="empty-note">Les sujets de ${esc(serie)} arrivent bientôt sur MON BAC.</p>`;
+    return;
+  }
+
+  // Écran 1 : les matières de la série.
+  if (subject === "ALL") {
+    box.innerHTML = `<div class="home-head"><h3>Série ${esc(serie)} · ${subjects.length} matière${subjects.length > 1 ? "s" : ""}</h3>
+      <p>${esc(mpSerieName(serie))}. Choisis une matière pour voir ses sujets.</p></div>
+      <div class="home-subjects">${subjects.map(homeSubjectCard).join("")}</div>`;
+    return;
+  }
+
+  // Écran 2 : une matière, ses sujets rangés par type.
+  const cur = subjects.find(s => s.name === subject);
+  const secs = homeSections(items.filter(i => (i.subject || "Autres") === subject));
+  const firstKey = secs.length ? secs[0].key : "";
+  const back = subjects.length > 1 ? `<button type="button" class="home-back" onclick="pickCatalogSubject('ALL')">← Série ${esc(serie)}</button>` : "";
+  const meta = `${cur.total} sujet${cur.total > 1 ? "s" : ""} · ${cur.sols ? cur.sols + " corrigé" + (cur.sols > 1 ? "s" : "") : "corrigés bientôt"} · ${cur.done} révisé${cur.done > 1 ? "s" : ""}`;
+  box.innerHTML = `<div class="home-head">${back}<h3>${esc(subject)}</h3><p>Série ${esc(serie)} · ${meta}</p></div>` +
+    secs.map(sec => {
+      const key = `${serie}|${subject}|${sec.key}`;
+      const open = key in homeOpen ? homeOpen[key] : sec.key === firstKey;
+      const lim = homeLimits[key] || HOME_PAGE;
+      return `<details class="home-sec"${open ? " open" : ""} data-key="${esc(key)}" ontoggle="homeToggle(this)">
+        <summary><span>${esc(sec.label)}</span><b class="hs-count">${sec.items.length}</b></summary>
+        <div class="home-sec-body"><div class="cards-grid">${sec.items.slice(0, lim).map(createExamCardHTML).join("")}</div>
+        ${sec.items.length > lim ? `<div class="load-more"><button type="button" class="btn-outline-sm" data-key="${esc(key)}" onclick="homeMore(this.dataset.key)">Afficher plus (${sec.items.length - lim} restants)</button></div>` : ""}</div>
+      </details>`;
+    }).join("");
 }
 
 // ==================== RUBRIQUE EXERCICES PAR SÉRIE, TYPE & MATIÈRE ====================
@@ -2623,8 +2707,11 @@ function mpRenderHome(items, plan) {
   const subs = mpSubjects(items);
   const subjHtml = subs.length ? `<h3 class="mp-h3">Ta progression par matière</h3><div class="mp-card mp-subjects">${subs.map(s => {
     const p = s.total ? Math.round(s.done / s.total * 100) : 0;
-    return `<div class="mp-subj"><div class="mp-subj-head"><span>${esc(s.name)}</span><b>${s.done}/${s.total}</b></div>
-      <div class="mp-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}" aria-label="${esc(s.name)}"><i style="width:${p}%"></i></div></div>`;
+    const inner = `<div class="mp-subj-head"><span>${esc(s.name)}</span><b>${s.done}/${s.total}</b></div>
+      <div class="mp-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}" aria-label="${esc(s.name)}"><i style="width:${p}%"></i></div>`;
+    return mpSerie()
+      ? `<button type="button" class="mp-subj mp-subj-link" data-s="${esc(mpSerie())}" data-v="${esc(s.name)}" onclick="openMatiere(this.dataset.s, this.dataset.v); switchMainView('catalog'); homeScrollTop();" aria-label="Ouvrir ${esc(s.name)}">${inner}</button>`
+      : `<div class="mp-subj">${inner}</div>`;
   }).join("")}</div>` : `<div class="empty-note">Les fiches de ta série arrivent bientôt sur MON BAC.</div>`;
 
   document.getElementById("mp-pane-home").innerHTML = `
