@@ -8,11 +8,14 @@
   <!-- Anti-cadre : GitHub Pages ne peut pas envoyer l'en-tête frame-ancestors, donc s'il est affiché dans le cadre d'un autre site, le site se cache aussitôt (impossible de piéger un clic) et tente de s'en libérer. -->
   <script>if (window.top !== window.self) { document.documentElement.style.display = "none"; try { window.top.location = window.self.location; } catch (e) { /* rien : la page reste cachée */ } }</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" id="meta-theme-color" content="#022c22" />
+  <!-- Thèmes (Émeraude, Océan, Nuit) : appliqués avant l'affichage, pour éviter tout clignotement -->
+  <script src="theme.js?v=28"></script>
   <title>MON BAC — Annales, Exercices, Devoirs, Cours & Corrigés du Baccalauréat (Mali)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=27" />
+  <link rel="stylesheet" href="styles.css?v=28" />
   <link rel="icon" href="data:,">
 </head>
 <body>
@@ -212,6 +215,13 @@
           <button type="submit" class="btn-primary-full">Enregistrer mon nouveau mot de passe</button>
         </form>
 
+        <div class="auth-theme"><span class="auth-theme-label">Apparence</span>
+          <div class="theme-picker compact" role="group" aria-label="Apparence du site">
+            <button type="button" class="theme-opt" data-theme-opt="emerald" aria-pressed="true"><span class="theme-sw sw-emerald"></span><span class="theme-lbl">Émeraude</span></button>
+            <button type="button" class="theme-opt" data-theme-opt="ocean" aria-pressed="false"><span class="theme-sw sw-ocean"></span><span class="theme-lbl">Océan</span></button>
+            <button type="button" class="theme-opt" data-theme-opt="night" aria-pressed="false"><span class="theme-sw sw-night"></span><span class="theme-lbl">Nuit</span></button>
+          </div>
+        </div>
         <div class="auth-legal"><a href="#" onclick="openTerms(event)">Conditions d'utilisation</a></div>
       </div>
     </div>
@@ -413,6 +423,12 @@
             <svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg>Tableau de Bord Admin<span id="admin-nav-badge" class="msg-badge hidden" aria-label="à traiter">0</span>
           </button>
           <div class="drawer-foot">
+            <p class="drawer-theme-label">Apparence</p>
+            <div class="theme-picker" role="group" aria-label="Apparence du site">
+              <button type="button" class="theme-opt" data-theme-opt="emerald" aria-pressed="true"><span class="theme-sw sw-emerald"></span><span class="theme-lbl">Émeraude</span></button>
+              <button type="button" class="theme-opt" data-theme-opt="ocean" aria-pressed="false"><span class="theme-sw sw-ocean"></span><span class="theme-lbl">Océan</span></button>
+              <button type="button" class="theme-opt" data-theme-opt="night" aria-pressed="false"><span class="theme-sw sw-night"></span><span class="theme-lbl">Nuit</span></button>
+            </div>
             <button type="button" id="drawer-pass-btn" class="btn-gold-sm" onclick="closeDrawer(false); openModal('payment-modal')">
               <svg class="ico" aria-hidden="true"><use href="#i-crown"/></svg>Pass Annuel • 1 000 FCFA
             </button>
@@ -437,6 +453,13 @@
               <div class="dropdown-header">
                 <strong id="dd-name">Utilisateur</strong>
                 <small id="dd-meta">Série TSECO</small>
+              </div>
+              <div class="dropdown-theme"><span class="dropdown-theme-label">Apparence</span>
+                <div class="theme-picker" role="group" aria-label="Apparence du site">
+                  <button type="button" class="theme-opt" data-theme-opt="emerald" aria-pressed="true"><span class="theme-sw sw-emerald"></span><span class="theme-lbl">Émeraude</span></button>
+                  <button type="button" class="theme-opt" data-theme-opt="ocean" aria-pressed="false"><span class="theme-sw sw-ocean"></span><span class="theme-lbl">Océan</span></button>
+                  <button type="button" class="theme-opt" data-theme-opt="night" aria-pressed="false"><span class="theme-sw sw-night"></span><span class="theme-lbl">Nuit</span></button>
+                </div>
               </div>
               <button type="button" id="btn-toggle-pass-demo" onclick="toggleDemoPass()">
                 🔄 Basculer Statut Pass (Test)
@@ -778,7 +801,7 @@
       <!-- Onglet Admin 1 : Liste des inscrits -->
       <div id="admin-tab-students" class="admin-panel">
         <p id="admin-students-count" style="font-weight:700;margin:0 0 0.5rem;"></p>
-        <p class="admin-note" style="font-size:0.84rem;color:#475569;background:#fff8e6;border-left:3px solid #c98a00;padding:0.6rem 0.8rem;border-radius:6px;margin:0 0 0.9rem;">ℹ️ Pour l'instant, MON BAC enregistre chaque compte sur le téléphone où l'élève s'inscrit : cette liste montre les comptes créés sur cet appareil. Pour voir tous les inscrits, de tous les téléphones, il faut le serveur (projet PHP sur ton hébergement).</p>
+        <p class="admin-note admin-note-info">ℹ️ Pour l'instant, MON BAC enregistre chaque compte sur le téléphone où l'élève s'inscrit : cette liste montre les comptes créés sur cet appareil. Pour voir tous les inscrits, de tous les téléphones, il faut le serveur (projet PHP sur ton hébergement).</p>
         <div class="table-toolbar">
           <input type="text" id="admin-search-student" placeholder="Rechercher un élève par nom, e-mail, ville..." oninput="renderAdminStudents()" />
           <select id="admin-filter-serie" onchange="renderAdminStudents()">
@@ -1058,11 +1081,11 @@
           <div class="payment-methods-grid">
             <label class="pay-method selected">
               <input type="radio" name="pay_operator" value="Orange Money Mali" checked />
-              <img class="pay-logo" src="logos/orange-money.png?v=27" alt="" width="112" height="31" /><span>Orange Money</span>
+              <img class="pay-logo" src="logos/orange-money.png?v=28" alt="" width="112" height="31" /><span>Orange Money</span>
             </label>
             <label class="pay-method">
               <input type="radio" name="pay_operator" value="Wave Mali" />
-              <img class="pay-logo" src="logos/wave.png?v=27" alt="" width="36" height="36" /><span>Wave</span>
+              <img class="pay-logo" src="logos/wave.png?v=28" alt="" width="36" height="36" /><span>Wave</span>
             </label>
             <label class="pay-method">
               <input type="radio" name="pay_operator" value="Carte Bancaire" />
@@ -1101,9 +1124,9 @@
     </div>
   </div>
 
-  <script src="data.js?v=27"></script>
-  <script src="config.js?v=27"></script>
-  <script src="supabase.js?v=27"></script>
-  <script src="app.js?v=27"></script>
+  <script src="data.js?v=28"></script>
+  <script src="config.js?v=28"></script>
+  <script src="supabase.js?v=28"></script>
+  <script src="app.js?v=28"></script>
 </body>
 </html>

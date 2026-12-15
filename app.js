@@ -1519,7 +1519,7 @@ function renderSolutionInto(pane, it, alive) {
       <div class="locked-solution-box">
         <div style="font-size:2.4rem;">🔒</div>
         <h4>Corrigé réservé aux membres Pass Annuel</h4>
-        <p style="max-width:520px;margin:0 auto 1.2rem;color:#334155;">
+        <p style="max-width:520px;margin:0 auto 1.2rem;color:var(--slate-700);">
           Débloque tous les corrigés disponibles sur MON BAC, y compris ceux qui seront ajoutés, pendant 1 an pour seulement <strong>1 000 FCFA</strong>.
         </p>
         <button type="button" class="btn-gold-sm" style="padding:0.8rem 1.4rem;font-size:0.95rem;" onclick="closeAnyViewer(); openModal('payment-modal');">
@@ -2058,7 +2058,7 @@ function renderAdminStudents() {
 
   const tbody = document.getElementById("admin-students-tbody");
   if (!list.length) {
-    tbody.innerHTML = `<tr><td colspan="6" class="empty-cell" style="text-align:center;padding:1.4rem;color:#64748b;">${allStudents.length ? "Aucun élève ne correspond à cette recherche." : "Aucun élève inscrit pour le moment. Les comptes créés sur cet appareil apparaîtront ici."}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6" class="empty-cell" style="text-align:center;padding:1.4rem;color:var(--slate-500);">${allStudents.length ? "Aucun élève ne correspond à cette recherche." : "Aucun élève inscrit pour le moment. Les comptes créés sur cet appareil apparaîtront ici."}</td></tr>`;
     return;
   }
   tbody.innerHTML = list.map(s => `
@@ -2162,7 +2162,7 @@ function renderAdminAnalytics() {
 function renderAdminTransactions() {
   const tbody = document.getElementById("admin-transactions-tbody");
   if (!allTransactions.length) {
-    tbody.innerHTML = `<tr><td colspan="6" class="empty-cell" style="text-align:center;padding:1.4rem;color:#64748b;">Aucun paiement enregistré pour le moment.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6" class="empty-cell" style="text-align:center;padding:1.4rem;color:var(--slate-500);">Aucun paiement enregistré pour le moment.</td></tr>`;
     return;
   }
   tbody.innerHTML = allTransactions.map(tx => `
