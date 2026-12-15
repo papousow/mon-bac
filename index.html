@@ -12,10 +12,27 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=25" />
+  <link rel="stylesheet" href="styles.css?v=26" />
   <link rel="icon" href="data:,">
 </head>
 <body>
+
+  <!-- Icônes (v26) : un trait fin, hérite la couleur du texte -->
+  <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+    <symbol id="i-clipboard" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></symbol>
+    <symbol id="i-book-open" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></symbol>
+    <symbol id="i-crown" viewBox="0 0 24 24"><path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7z"/><path d="M5 20h14"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  </svg>
+
 
   <!-- ==================== PORTAIL CONNEXION / INSCRIPTION OBLIGATOIRE ==================== -->
   <div id="auth-gate" class="auth-gate">
@@ -363,46 +380,46 @@
           </div>
           <p class="drawer-label">Sujets du Bac</p>
           <button class="nav-btn active" data-view="catalog" onclick="switchMainView('catalog')">
-            📚 Annales du Bac
+            <svg class="ico" aria-hidden="true"><use href="#i-book"/></svg>Annales du Bac
           </button>
           <button class="nav-btn" data-view="photos" onclick="switchMainView('photos')">
-            📸 Sujets en photo
+            <svg class="ico" aria-hidden="true"><use href="#i-camera"/></svg>Sujets en photo
           </button>
           <button class="nav-btn" data-view="exercises" onclick="switchMainView('exercises')">
-            ✍️ Exercices
+            <svg class="ico" aria-hidden="true"><use href="#i-pen"/></svg>Exercices
           </button>
           <p class="drawer-label">Réviser</p>
           <button class="nav-btn" data-view="homeworks" onclick="switchMainView('homeworks')">
-            📝 Devoirs
+            <svg class="ico" aria-hidden="true"><use href="#i-clipboard"/></svg>Devoirs
           </button>
           <button class="nav-btn" data-view="courses" onclick="switchMainView('courses')">
-            📘 Cours
+            <svg class="ico" aria-hidden="true"><use href="#i-book-open"/></svg>Cours
           </button>
           <button class="nav-btn" data-view="terms" onclick="switchMainView('terms')">
-            🗓️ Trimestre
+            <svg class="ico" aria-hidden="true"><use href="#i-calendar"/></svg>Trimestre
           </button>
           <button class="nav-btn" data-view="favorites" onclick="switchMainView('favorites')">
-            ⭐ Mes Révisions (<span id="fav-count">0</span>)
+            <svg class="ico" aria-hidden="true"><use href="#i-star"/></svg>Mes Révisions (<span id="fav-count">0</span>)
           </button>
           <p class="drawer-label" id="drawer-label-space">Mon espace</p>
           <button class="nav-btn hidden" id="nav-messages" data-view="messages" onclick="switchMainView('messages')">
-            ✉️ Messagerie<span id="msg-badge" class="msg-badge hidden" aria-label="messages non lus">0</span>
+            <svg class="ico" aria-hidden="true"><use href="#i-mail"/></svg>Messagerie<span id="msg-badge" class="msg-badge hidden" aria-label="messages non lus">0</span>
           </button>
           <button class="nav-btn admin-only hidden" data-view="admin" onclick="switchMainView('admin')">
-            🛡️ Tableau de Bord Admin<span id="admin-nav-badge" class="msg-badge hidden" aria-label="à traiter">0</span>
+            <svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg>Tableau de Bord Admin<span id="admin-nav-badge" class="msg-badge hidden" aria-label="à traiter">0</span>
           </button>
           <div class="drawer-foot">
             <button type="button" id="drawer-pass-btn" class="btn-gold-sm" onclick="closeDrawer(false); openModal('payment-modal')">
-              👑 Pass Annuel • 1 000 FCFA
+              <svg class="ico" aria-hidden="true"><use href="#i-crown"/></svg>Pass Annuel • 1 000 FCFA
             </button>
             <span id="drawer-pass-badge" class="badge-pass hidden">✅ Pass Annuel Actif</span>
-            <button type="button" class="drawer-logout" onclick="closeDrawer(false); logoutUser()">🚪 Se déconnecter</button>
+            <button type="button" class="drawer-logout" onclick="closeDrawer(false); logoutUser()"><svg class="ico" aria-hidden="true"><use href="#i-logout"/></svg>Se déconnecter</button>
           </div>
         </nav>
 
         <div class="user-controls">
           <button id="btn-upgrade-banner" class="btn-gold-sm" onclick="openModal('payment-modal')" aria-label="Pass Annuel, 1 000 FCFA">
-            👑 <span class="pass-full">Pass Annuel • 1 000 FCFA</span><span class="pass-short">Pass</span>
+            <svg class="ico" aria-hidden="true"><use href="#i-crown"/></svg><span class="pass-full">Pass Annuel • 1 000 FCFA</span><span class="pass-short">Pass</span>
           </button>
           <span id="badge-pass-active" class="badge-pass hidden">✅ Pass Annuel Actif</span>
 
@@ -421,7 +438,7 @@
                 🔄 Basculer Statut Pass (Test)
               </button>
               <button type="button" class="text-danger" onclick="logoutUser()">
-                🚪 Se déconnecter
+                <svg class="ico" aria-hidden="true"><use href="#i-logout"/></svg>Se déconnecter
               </button>
             </div>
           </div>
@@ -431,11 +448,11 @@
 
     <!-- ==================== VUE 1 : ANNALES DU BAC ==================== -->
     <main id="view-catalog" class="container main-section">
-      <section class="hero-banner">
+      <section class="hero-banner hero-catalog">
         <div>
           <span class="pill-gold">Sujets du Bac malien • 1978 – 2025</span>
           <h2>Tous les sujets du Baccalauréat malien</h2>
-          <p>Retrouve les sujets de chaque série et de chaque matière : chacun s'ouvre directement en PDF sur ton téléphone. Débloque les corrigés pendant 1 an pour seulement <strong>1 000 FCFA</strong>.</p>
+          <p class="hero-promo">Retrouve les sujets de chaque série et de chaque matière : chacun s'ouvre directement en PDF sur ton téléphone. Débloque les corrigés pendant 1 an pour seulement <strong>1 000 FCFA</strong>.</p>
         </div>
         <div class="progress-card">
           <div class="progress-head">
@@ -452,10 +469,10 @@
       <!-- Barre de filtres -->
       <section class="filters-panel">
         <div class="search-box">
-          <span>🔍</span>
+          <span aria-hidden="true"><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg></span>
           <input type="text" id="search-input" placeholder="Rechercher un sujet, un thème (ex: Comptabilité, Probabilités, Dissertation...)" oninput="renderCatalog()" />
         </div>
-        <select id="filter-serie" onchange="renderCatalog()">
+        <select id="filter-serie" class="hidden" aria-hidden="true" tabindex="-1" onchange="renderCatalog()">
           <option value="ALL">Toutes les séries</option>
           <option value="TSECO">TSECO (Économie)</option>
           <option value="TSE">TSE (Sciences Exactes)</option>
@@ -1019,11 +1036,11 @@
           <div class="payment-methods-grid">
             <label class="pay-method selected">
               <input type="radio" name="pay_operator" value="Orange Money Mali" checked />
-              <img class="pay-logo" src="logos/orange-money.png?v=25" alt="" width="112" height="31" /><span>Orange Money</span>
+              <img class="pay-logo" src="logos/orange-money.png?v=26" alt="" width="112" height="31" /><span>Orange Money</span>
             </label>
             <label class="pay-method">
               <input type="radio" name="pay_operator" value="Wave Mali" />
-              <img class="pay-logo" src="logos/wave.png?v=25" alt="" width="36" height="36" /><span>Wave</span>
+              <img class="pay-logo" src="logos/wave.png?v=26" alt="" width="36" height="36" /><span>Wave</span>
             </label>
             <label class="pay-method">
               <input type="radio" name="pay_operator" value="Carte Bancaire" />
@@ -1062,9 +1079,9 @@
     </div>
   </div>
 
-  <script src="data.js?v=25"></script>
-  <script src="config.js?v=25"></script>
-  <script src="supabase.js?v=25"></script>
-  <script src="app.js?v=25"></script>
+  <script src="data.js?v=26"></script>
+  <script src="config.js?v=26"></script>
+  <script src="supabase.js?v=26"></script>
+  <script src="app.js?v=26"></script>
 </body>
 </html>

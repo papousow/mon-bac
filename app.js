@@ -1028,6 +1028,11 @@ function solutionState(item) {
   return currentUser && (currentUser.hasPass || currentUser.isAdmin) ? "open" : "locked";
 }
 
+// Le résumé d'une fiche ne parle plus du corrigé : le bouton et l'étiquette de la fiche le disent déjà (et un corrigé peut arriver plus tard).
+function cleanSummary(t) {
+  return String(t || "").replace(/\s*Sans corrigé\.?/gi, "").trim();
+}
+
 // ==================== CATALOGUE DES ANNALES ====================
 function quickSelectSerie(serie) {
   document.getElementById("filter-serie").value = serie;
@@ -1063,7 +1068,12 @@ function syncCatalogFilters() {
     btn.classList.toggle("active", btn.dataset.serie === serie);
   });
   const pills = document.getElementById("catalog-subject-pills");
-  if (serie === "ALL" || subjects.length < 2) {
+  const pillsShown = serie !== "ALL" && subjects.length >= 2;
+  // La liste « matière » ne sert que quand les pastilles de matière ne sont pas affichées.
+  subjEl.classList.toggle("hidden", pillsShown);
+  const filtersBox = document.querySelector("#view-catalog .filters-panel");
+  if (filtersBox) filtersBox.classList.toggle("fp-compact", pillsShown);
+  if (!pillsShown) {
     pills.innerHTML = "";
   } else {
     pills.innerHTML = `<button type="button" class="subj-pill ${subject === "ALL" ? "active" : ""}" data-v="ALL" onclick="pickCatalogSubject(this.dataset.v)">Toutes les matières (${bySerie.length})</button>` +
@@ -1276,7 +1286,7 @@ function createExamCardHTML(item) {
     : itemPdf(item) ? "📄 PDF hébergé sur MON BAC"
     : (item.duration ? `⏱ ${item.duration} • Coef ${item.coef}` : "📄 Énoncé sur MON BAC");
   const right = isDone ? "✅ Révisé" : isCourse ? "📘 Cours en accès libre" : ({
-    none: "Corrigé : bientôt",
+    none: "",
     free: "✅ Corrigé inclus (libre)",
     open: "🔓 Corrigé débloqué",
     locked: "🔒 Corrigé Pass 1 000 F"
@@ -1307,7 +1317,7 @@ function createExamCardHTML(item) {
           </span>
         </div>
         <h3>${esc(item.title)}</h3>
-        <p>${esc(item.summary)}</p>
+        ${cleanSummary(item.summary) ? `<p>${esc(cleanSummary(item.summary))}</p>` : ""}
       </div>
       <div>
         <div class="card-meta-row">
@@ -1364,7 +1374,11 @@ function updateProgressStats() {
 
   document.getElementById("progress-percent").textContent = pct + "%";
   document.getElementById("progress-bar-fill").style.width = pct + "%";
-  document.getElementById("progress-detail").textContent = `${doneCount} épreuve(s) révisée(s) sur ${total}`;
+  const progressCard = document.querySelector("#view-catalog .progress-card");
+  if (progressCard) progressCard.classList.toggle("is-empty", doneCount === 0);
+  document.getElementById("progress-detail").textContent = doneCount === 0
+    ? "Appuie sur ✓ sur une fiche quand tu as fini de la réviser : ta progression s'affichera ici."
+    : `${doneCount} épreuve(s) révisée(s) sur ${total}`;
   document.getElementById("fav-count").textContent = favorites.length;
 }
 
