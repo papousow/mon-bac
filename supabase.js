@@ -210,7 +210,8 @@ async function sbOnRegister(v) {
       resetAuthForms();
       showAuthForm("login");
       document.getElementById("login-email").value = v.email;
-      showAuthAlert("Compte créé. Un e-mail de confirmation vient de t'être envoyé : ouvre-le, puis connecte-toi ici.", true);
+      showAuthAlert("Compte créé. Un e-mail de confirmation vient de t'être envoyé : ouvre-le, puis connecte-toi ici. Regarde aussi dans les courriers indésirables (spam).", true);
+      sbOfferResend(v.email);
     }
   } catch (err) {
     if (!err.handled) showAuthAlert(sbAuthMessage(err));
@@ -224,8 +225,35 @@ async function sbOnLogin(email, password) {
     sbSaveSession(t);
     await sbEnterApp();
   } catch (err) {
-    if (!err.handled) showAuthAlert(sbAuthMessage(err));
+    if (!err.handled) {
+      showAuthAlert(sbAuthMessage(err));
+      if (/email not confirmed/i.test(String(err && err.message || ""))) sbOfferResend(email);
+    }
   }
+}
+
+// Bouton « Renvoyer l'e-mail de confirmation » (sous le message d'alerte).
+function sbOfferResend(email) {
+  const box = document.getElementById("auth-alert");
+  if (!box || !email) return;
+  const old = document.getElementById("auth-resend");
+  if (old) old.remove();
+  const b = document.createElement("button");
+  b.type = "button";
+  b.id = "auth-resend";
+  b.className = "btn-text-link";
+  b.textContent = "Renvoyer l'e-mail de confirmation";
+  b.addEventListener("click", async () => {
+    b.disabled = true;
+    try {
+      await sbRaw("/auth/v1/resend", { method: "POST", body: { type: "signup", email } });
+      showAuthAlert("E-mail de confirmation renvoyé à " + email + ". Regarde aussi dans les courriers indésirables (spam).", true);
+    } catch (err) {
+      b.disabled = false;
+      if (!err.handled) showAuthAlert(sbAuthMessage(err));
+    }
+  });
+  box.insertAdjacentElement("afterend", b);
 }
 
 async function sbOnReset(email) {
@@ -537,9 +565,14 @@ async function sbBoot() {
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") sbRefreshAccess(false); });
 
   const hash = sbParseHash();
-  if (hash && (hash.error || hash.error_description || (hash.access_token && hash.type === "recovery"))) {
+  if (hash && (hash.error || hash.error_description || (hash.access_token && (hash.type === "recovery" || hash.type === "signup")))) {
     history.replaceState(null, "", location.pathname + location.search);
-    if (hash.access_token && hash.type === "recovery") {
+    if (hash.access_token && hash.type === "signup") {
+      // Lien de confirmation d'inscription : on n'utilise pas le jeton, l'élève se connecte avec son mot de passe.
+      resetAuthForms();
+      showAuthForm("login");
+      showAuthAlert("Adresse e-mail confirmée ! Connecte-toi avec ton e-mail et ton mot de passe.", true);
+    } else if (hash.access_token && hash.type === "recovery") {
       SB.recovery = { access_token: hash.access_token };
       resetAuthForms();
       showAuthForm("newpass");
@@ -547,7 +580,7 @@ async function sbBoot() {
     } else {
       resetAuthForms();
       showAuthForm("reset");
-      showAuthAlert("Ce lien n'est plus valable. Demande-en un nouveau avec « Mot de passe oublié ? ».");
+      showAuthAlert("Ce lien n'est plus valable. Si tu viens de t'inscrire, connecte-toi : tu pourras demander un nouvel e-mail de confirmation. Sinon, utilise « Mot de passe oublié ? ».");
     }
     // Sur téléphone, on amène l'élève directement au formulaire (sous la présentation du site).
     setTimeout(() => { const a = document.getElementById("auth-alert"); if (a && a.scrollIntoView) a.scrollIntoView({ block: "center" }); }, 150);

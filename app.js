@@ -562,12 +562,16 @@ function loginWithGoogleAccount(name, email, serie, city) {
 
 function showAuthAlert(msg, isSuccess = false) {
   const box = document.getElementById("auth-alert");
+  const rs = document.getElementById("auth-resend");
+  if (rs) rs.remove();
   box.textContent = msg;
   box.classList.remove("hidden", "success");
   if (isSuccess) box.classList.add("success");
 }
 
 function hideAuthAlert() {
+  const rs = document.getElementById("auth-resend");
+  if (rs) rs.remove();
   document.getElementById("auth-alert").classList.add("hidden");
 }
 
