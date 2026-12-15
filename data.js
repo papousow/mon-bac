@@ -6,6 +6,9 @@ const CONTACT = { whatsapp: "+223 78 33 96 89", whatsappDigits: "22378339689", p
 
 // ==================== DONNÉES PÉDAGOGIQUES & BASE INITIALE MON BAC ====================
 
+// Date du Baccalauréat (AAAA-MM-JJ) : quand elle est publiée, la renseigner ici pour activer le compte à rebours de « Mon parcours ». Vide = pas de compte à rebours.
+const BAC_DATE = "";
+
 const INITIAL_ANNALES = []; // les sujets sont dans catalogue.js (PDF hébergés)
 
 const INITIAL_EXERCISES = []; // les sujets sont dans catalogue.js (PDF hébergés)

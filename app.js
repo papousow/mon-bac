@@ -743,10 +743,13 @@ function refreshMenuDot() {
   // « Mon espace » ne s'affiche que s'il y a au moins une entrée dessous (messagerie, administration).
   const space = document.getElementById("drawer-label-space");
   if (space) {
-    const any = ["nav-messages"].map(id => document.getElementById(id)).concat([...document.querySelectorAll("#student-nav .admin-only")])
+    const any = ["nav-parcours", "nav-messages"].map(id => document.getElementById(id)).concat([...document.querySelectorAll("#student-nav .admin-only")])
       .some(b => b && !b.classList.contains("hidden"));
     space.classList.toggle("hidden", !any);
   }
+  // « Mon parcours » est pour les élèves : l'administrateur ne le voit pas.
+  const np = document.getElementById("nav-parcours");
+  if (np) np.classList.toggle("hidden", !!(currentUser && currentUser.isAdmin));
   const dot = document.getElementById("menu-dot"); if (!dot) return;
   const seen = ["msg-badge", "admin-nav-badge"].some(id => {
     const b = document.getElementById(id); return b && !b.classList.contains("hidden") && b.textContent.trim() !== "" && b.textContent.trim() !== "0";
@@ -822,6 +825,7 @@ function switchMainView(viewName) {
 
   if (RUBRIQUES[viewName]) renderRubrique(viewName);
   if (viewName === "favorites") renderFavorites();
+  if (viewName === "parcours") renderParcours();
   if (SB.on && viewName !== "messages") SB.highlight = null;
   if (viewName === "messages" && SB.on) { sbRenderMessages(); sbLoadMessages().catch(() => {}); }
   if (viewName === "admin" && currentUser && currentUser.isAdmin) renderAdminDashboard();
@@ -1351,6 +1355,8 @@ function refreshAfterMark() {
   renderCatalog(true);
   renderExerciseSection();
   renderFavorites();
+  const mp = document.getElementById("view-parcours");
+  if (mp && !mp.classList.contains("hidden")) renderParcours();
 }
 
 // ==================== FAVORIS & PROGRESSION ====================
@@ -2347,4 +2353,314 @@ function openModal(id) {
 
 function closeModal(id) {
   document.getElementById(id).classList.add("hidden");
+}
+
+// ==================== MON PARCOURS (v27) : progression, conseils de méthode, planning de révision ====================
+// Tout reste sur l'appareil de l'élève (navigateur) : la progression, la dernière fiche ouverte et le planning ne sont pas envoyés au serveur.
+const MP_DAYS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
+const MP_FULL = "Sujet complet (conditions réelles)";
+const MP_FREE = "Révision libre";
+const MP_REST = "Repos";
+let mpTabName = "home";
+
+// Conseils de méthode : texte écrit pour MON BAC, sans renvoi vers un autre site.
+const MP_METHOD = [
+  { t: "Organiser ses révisions", open: true, li: [
+    "Un planning réaliste vaut mieux qu'un grand programme : 1 h 30 chaque jour vaut mieux que 6 h un seul jour.",
+    "Donne plus de temps aux matières à gros coefficient de ta série, sans oublier les autres.",
+    "Alterne dans la journée une matière de calcul et une matière de rédaction.",
+    "Travaille par séances de 45 à 50 minutes, puis fais 10 minutes de pause. Garde le téléphone loin de toi pendant la séance.",
+    "À la fin de chaque séance, note ce que tu n'as pas compris et pose la question à un camarade ou à ton professeur."
+  ] },
+  { t: "S'entraîner avec les annales", li: [
+    "Commence par les sujets des dernières années : ils sont les plus proches de ce qu'on te demandera.",
+    "Fais le sujet en conditions réelles : sans le cours, avec le chronomètre (rubrique Exercices, bouton « Travailler »).",
+    "Corrige ensuite avec le corrigé et recopie tes erreurs dans un cahier : l'énoncé, ton erreur, la bonne méthode.",
+    "Refais les exercices ratés une semaine plus tard, sans regarder le corrigé.",
+    "Regarde les cinq derniers sujets d'une matière : les thèmes qui reviennent sont ceux à travailler en premier.",
+    "Appuie sur ✓ sur la fiche quand tu as fini : ta progression s'affiche ici."
+  ] },
+  { t: "Gérer son temps le jour de l'examen", li: [
+    "Lis tout le sujet avant d'écrire, pendant 5 à 10 minutes, et repère les questions qui rapportent le plus de points.",
+    "Répartis ton temps selon le barème : une partie sur beaucoup de points mérite plus de temps.",
+    "Commence par ce que tu maîtrises le mieux, pour être en confiance.",
+    "Si tu bloques plus de 10 minutes sur une question, passe à la suite et reviens-y à la fin.",
+    "Garde 10 minutes à la fin pour te relire : fautes de calcul, unités, questions oubliées."
+  ] },
+  { t: "Soigner sa copie", li: [
+    "Écris lisiblement, numérote chaque question et laisse de l'espace entre les réponses.",
+    "Explique ta démarche : une réponse fausse mais bien raisonnée peut quand même rapporter des points.",
+    "Souligne ou encadre tes résultats et n'oublie pas les unités.",
+    "Évite les ratures : barre d'un seul trait propre."
+  ] },
+  { t: "Conseils par type de matière", li: [
+    "Mathématiques : refais les démonstrations du cours, apprends les formules en les utilisant, et vérifie le sens de ton résultat (signe, unité, ordre de grandeur).",
+    "Physique et chimie : sache écrire les formules avec leurs unités, fais des schémas et refais les exercices types.",
+    "SVT : des schémas annotés et un vocabulaire précis comptent beaucoup.",
+    "Philosophie et français : prépare un plan clair (introduction, développement, conclusion) et appuie chaque idée sur un exemple précis.",
+    "Histoire et géographie : retiens des repères (dates, lieux, noms) et entraîne-toi à faire un plan et un croquis.",
+    "Langues : lis et écris un peu chaque jour, et révise le vocabulaire et les temps des verbes.",
+    "Économie, comptabilité et gestion : refais les cas pratiques en soignant la présentation des tableaux et des calculs."
+  ] },
+  { t: "Si tu te sens en retard", li: [
+    "Ne cherche pas à tout rattraper : choisis dans chaque matière 3 chapitres qui tombent souvent aux annales.",
+    "Commence par les chapitres les plus faciles à gagner, puis passe aux plus difficiles.",
+    "Mets-toi un objectif simple par jour (un exercice, une leçon) et coche-le dans le planning.",
+    "Demande de l'aide tôt : un camarade qui a compris peut t'expliquer en 10 minutes ce qui te bloque depuis une semaine."
+  ] },
+  { t: "La veille et le jour J", li: [
+    "La veille : relis tes fiches sans te lancer dans du nouveau, prépare ta convocation, ta pièce d'identité et ton matériel, et couche-toi tôt.",
+    "Renseigne-toi auprès de ton établissement sur ce qui est autorisé (calculatrice, matériel de géométrie).",
+    "Le jour J : prends un petit-déjeuner, emporte de l'eau et arrive en avance au centre d'examen.",
+    "Une fois l'épreuve finie, ne refais pas le sujet avec les autres : pense à la suivante."
+  ] },
+  { t: "Santé et concentration", li: [
+    "Dors 7 à 8 heures : le cerveau range ce que tu as appris pendant la nuit.",
+    "Mange à heures régulières, bois de l'eau et bouge un peu chaque jour.",
+    "Si le stress monte, respire lentement pendant une minute : inspire 4 secondes, expire 6 secondes.",
+    "Parle à quelqu'un de ce qui t'inquiète : tu n'as pas à porter ça seul."
+  ] }
+];
+
+function mpStoreKey(n) { return "monbac_" + n + "_" + ((currentUser && (currentUser.id || currentUser.email)) || "anon"); }
+function mpLoad(n, def) {
+  try { const v = JSON.parse(localStorage.getItem(mpStoreKey(n))); return v == null ? def : v; } catch (e) { return def; }
+}
+function mpSave(n, v) {
+  try { localStorage.setItem(mpStoreKey(n), JSON.stringify(v)); } catch (e) { /* stockage plein ou bloqué : on continue sans */ }
+}
+function mpSerie() {
+  const s = currentUser && currentUser.serie;
+  return SERIES_LIST.some(x => x.code === s) ? s : "";
+}
+function mpSerieName(code) { const x = SERIES_LIST.find(y => y.code === code); return x ? x.name : code; }
+// Les fiches de la série de l'élève (toutes les séries si le compte n'en a pas).
+function mpItems() {
+  const serie = mpSerie();
+  const all = [...shownAnnales(), ...shownExercises(), ...shownRubriques()];
+  return serie ? all.filter(i => i.serie === serie) : all;
+}
+function mpSubjects(items) {
+  const m = new Map();
+  items.forEach(i => {
+    const k = i.subject || "Autres";
+    const r = m.get(k) || { name: k, total: 0, done: 0 };
+    r.total += 1;
+    if (completed.includes(i.id)) r.done += 1;
+    m.set(k, r);
+  });
+  return [...m.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, "fr"));
+}
+function mpWeekKey(d) {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
+  const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+  return t.getUTCFullYear() + "-W" + String(Math.ceil(((t - y0) / 864e5 + 1) / 7)).padStart(2, "0");
+}
+function mpTodayIdx() { return (new Date().getDay() + 6) % 7; }
+
+function mpDefaultDays(subs) {
+  const d = [];
+  for (let i = 0; i < 5; i++) d.push(subs.length ? subs[i % subs.length] : MP_FREE);
+  d.push(MP_FULL); d.push(MP_REST);
+  return d;
+}
+// Le planning change de semaine : les « fait » repartent à zéro, le choix des matières reste.
+function mpPlanGet() {
+  const wk = mpWeekKey(new Date());
+  let p = mpLoad("plan", null);
+  if (!p || !Array.isArray(p.days) || p.days.length !== 7) {
+    p = { days: mpDefaultDays(mpSubjects(mpItems()).slice(0, 5).map(s => s.name)), done: [], week: wk };
+  }
+  if (p.week !== wk) { p.week = wk; p.done = []; }
+  p.done = MP_DAYS.map((_, i) => !!(p.done && p.done[i]));
+  return p;
+}
+function mpPlanSet(i, value) {
+  const p = mpPlanGet();
+  if (!(i >= 0 && i < 7)) return;
+  p.days[i] = String(value || MP_FREE);
+  if (p.days[i] === MP_REST) p.done[i] = false;
+  mpSave("plan", p);
+  renderParcours();
+}
+function mpPlanToggle(i) {
+  const p = mpPlanGet();
+  if (!(i >= 0 && i < 7) || p.days[i] === MP_REST) return;
+  p.done[i] = !p.done[i];
+  mpSave("plan", p);
+  renderParcours();
+}
+function mpPlanReset() {
+  const p = { days: mpDefaultDays(mpSubjects(mpItems()).slice(0, 5).map(s => s.name)), done: [], week: mpWeekKey(new Date()) };
+  mpSave("plan", p);
+  renderParcours();
+}
+function mpPlanCounts(p) {
+  const total = p.days.filter(d => d !== MP_REST).length;
+  const done = p.days.filter((d, i) => d !== MP_REST && p.done[i]).length;
+  return { total, done };
+}
+
+// Dernière fiche ouverte (pour « Reprendre »).
+function mpNoteOpened(id) {
+  if (!id || !currentUser) return;
+  mpSave("last", String(id));
+}
+document.addEventListener("click", e => {
+  const btn = e.target && e.target.closest ? e.target.closest(".exam-card .card-actions a, .exam-card .card-actions button") : null;
+  if (!btn) return;
+  const mark = btn.closest(".exam-card").querySelector(".card-mark[data-id]");
+  if (mark) mpNoteOpened(mark.dataset.id);
+}, true);
+
+// Compte à rebours : BAC_DATE (data.js, au format AAAA-MM-JJ) reste vide tant que la date du Bac n'est pas connue.
+function mpCountdown() {
+  if (typeof BAC_DATE === "undefined" || !/^\d{4}-\d{2}-\d{2}$/.test(String(BAC_DATE || ""))) return null;
+  const end = new Date(BAC_DATE + "T00:00:00");
+  if (isNaN(end)) return null;
+  const days = Math.ceil((end - new Date()) / 864e5);
+  return days > 0 ? { days, weeks: Math.floor(days / 7) } : null;
+}
+function mpFrDate(d) { return d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }); }
+
+function mpPassHtml() {
+  const u = currentUser;
+  if (!u || u.isAdmin) return "";
+  if (u.hasPass) {
+    let when = "";
+    const end = u.passUntil ? new Date(u.passUntil) : null;
+    if (end && !isNaN(end)) {
+      const d = Math.max(0, Math.ceil((end - new Date()) / 864e5));
+      when = ` Il te reste ${d} jour${d > 1 ? "s" : ""} (jusqu'au ${mpFrDate(end)}).`;
+    }
+    return `<div class="mp-card mp-pass on"><strong>✅ Pass Annuel actif</strong><p>Tous les corrigés sont débloqués.${esc(when)}</p></div>`;
+  }
+  if (u.pendingPayment) {
+    return `<div class="mp-card mp-pass"><strong>⏳ Demande de Pass en cours</strong><p>Ton paiement est en cours de vérification. Tu seras prévenu dans ta messagerie dès que le Pass est activé.</p></div>`;
+  }
+  return `<div class="mp-card mp-pass"><strong>🔒 Corrigés verrouillés</strong><p>Le Pass Annuel (1 000 FCFA) débloque tous les corrigés des sujets et des exercices.</p>
+    <button type="button" class="btn-gold-sm" onclick="openModal('payment-modal')"><svg class="ico" aria-hidden="true"><use href="#i-crown"/></svg>Prendre le Pass</button></div>`;
+}
+
+function mpSuggestion(items, plan) {
+  const idx = mpTodayIdx();
+  const subj = plan.days[idx];
+  if (!subj || subj === MP_REST || subj === MP_FREE) return null;
+  let pool = items.filter(i => !completed.includes(i.id));
+  pool = subj === MP_FULL ? pool.filter(i => kindOf(i) === "bac") : pool.filter(i => i.subject === subj);
+  pool.sort(cmpItems);
+  return pool[0] || null;
+}
+
+function mpRenderHome(items, plan) {
+  const u = currentUser || {};
+  const total = items.length;
+  const doneN = items.filter(i => completed.includes(i.id)).length;
+  const pct = total ? Math.round(doneN / total * 100) : 0;
+  const pc = mpPlanCounts(plan);
+  const first = /@/.test(u.name || "") ? "" : String(u.name || "").trim().split(/\s+/)[0];
+  const cd = mpCountdown();
+  const idx = mpTodayIdx();
+
+  let todayHtml = "";
+  const sug = mpSuggestion(items, plan);
+  if (plan.days[idx] !== MP_REST && plan.done[idx]) {
+    todayHtml = `<div class="mp-card mp-today done"><strong>✅ Séance du jour faite</strong><p>Bravo${first ? " " + esc(first) : ""} ! Reviens demain : un peu chaque jour, c'est ce qui compte.</p></div>`;
+  } else if (sug) {
+    todayHtml = `<h3 class="mp-h3">Aujourd'hui · ${esc(plan.days[idx] === MP_FULL ? "un sujet complet" : plan.days[idx])}</h3>
+      <p class="mp-note">Ton planning prévoit cette séance. Voici la fiche à faire en premier.</p>
+      <div class="cards-grid mp-one">${createExamCardHTML(sug)}</div>`;
+  } else if (plan.days[idx] === MP_REST) {
+    todayHtml = `<div class="mp-card mp-today"><strong>😌 Jour de repos</strong><p>Ton planning prévoit du repos aujourd'hui. Un cerveau reposé retient mieux.</p></div>`;
+  }
+
+  let lastHtml = "";
+  const lastId = mpLoad("last", "");
+  const lastItem = lastId ? [...shownAnnales(), ...shownExercises(), ...shownRubriques()].find(i => i.id === lastId) : null;
+  if (lastItem && !(sug && sug.id === lastItem.id)) {
+    lastHtml = `<h3 class="mp-h3">Reprendre où tu t'es arrêté</h3><div class="cards-grid mp-one">${createExamCardHTML(lastItem)}</div>`;
+  }
+
+  const subs = mpSubjects(items);
+  const subjHtml = subs.length ? `<h3 class="mp-h3">Ta progression par matière</h3><div class="mp-card mp-subjects">${subs.map(s => {
+    const p = s.total ? Math.round(s.done / s.total * 100) : 0;
+    return `<div class="mp-subj"><div class="mp-subj-head"><span>${esc(s.name)}</span><b>${s.done}/${s.total}</b></div>
+      <div class="mp-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}" aria-label="${esc(s.name)}"><i style="width:${p}%"></i></div></div>`;
+  }).join("")}</div>` : `<div class="empty-note">Les fiches de ta série arrivent bientôt sur MON BAC.</div>`;
+
+  document.getElementById("mp-pane-home").innerHTML = `
+    <div class="mp-hello">
+      <h3>${first ? "Bonjour " + esc(first) + " 👋" : "Bonjour 👋"}</h3>
+      <p>${mpSerie() ? "Série " + esc(mpSerie()) + " · " + esc(mpSerieName(mpSerie())) : "Toutes les séries"}</p>
+    </div>
+    <div class="mp-chips">
+      <div class="mp-chip"><b>${pct}%</b><span>${doneN} fiche${doneN > 1 ? "s" : ""} révisée${doneN > 1 ? "s" : ""} sur ${total}</span></div>
+      <div class="mp-chip"><b>${pc.done}/${pc.total}</b><span>séances de la semaine</span></div>
+      ${cd ? `<div class="mp-chip gold"><b>${cd.days}</b><span>jours avant le Bac (${cd.weeks} semaines)</span></div>` : ""}
+    </div>
+    ${doneN === 0 && total ? `<p class="mp-note">Appuie sur ✓ sur une fiche quand tu as fini de la réviser : ta progression grandira ici.</p>` : ""}
+    ${todayHtml}
+    ${lastHtml}
+    ${subjHtml}
+    ${mpPassHtml()}`;
+}
+
+function mpRenderMethod() {
+  document.getElementById("mp-pane-method").innerHTML = `
+    <p class="mp-note">Des conseils simples pour travailler mieux, pas plus. Ouvre un thème pour le lire.</p>
+    ${MP_METHOD.map(s => `<details class="mp-acc"${s.open ? " open" : ""}><summary>${esc(s.t)}</summary><ul>${s.li.map(x => `<li>${esc(x)}</li>`).join("")}</ul></details>`).join("")}`;
+}
+
+function mpRenderPlan(items, plan) {
+  const subs = mpSubjects(items).map(s => s.name);
+  const idx = mpTodayIdx();
+  const pc = mpPlanCounts(plan);
+  const cd = mpCountdown();
+  const rows = MP_DAYS.map((day, i) => {
+    const cur = plan.days[i];
+    const opts = [...subs, MP_FULL, MP_FREE, MP_REST];
+    if (!opts.includes(cur)) opts.unshift(cur);
+    const rest = cur === MP_REST;
+    const on = plan.done[i];
+    return `<div class="mp-day${i === idx ? " today" : ""}${rest ? " rest" : ""}${on ? " done" : ""}">
+      <span class="mp-day-name">${day}${i === idx ? "<small>Aujourd'hui</small>" : ""}</span>
+      <select class="mp-day-sel" aria-label="Matière du ${day.toLowerCase()}" onchange="mpPlanSet(${i}, this.value)">${opts.map(o => optionHtml(o, o, o === cur)).join("")}</select>
+      <button type="button" class="mp-check${on ? " on" : ""}" aria-pressed="${on}" aria-label="${day} : ${on ? "séance faite" : "séance à faire"}"${rest ? " disabled" : ""} onclick="mpPlanToggle(${i})">${rest ? "—" : on ? "✓ Fait" : "À faire"}</button>
+    </div>`;
+  }).join("");
+  document.getElementById("mp-pane-plan").innerHTML = `
+    <div class="mp-card mp-plan-head">
+      <strong>Ma semaine de révision</strong>
+      <p>${pc.done} séance${pc.done > 1 ? "s" : ""} faite${pc.done > 1 ? "s" : ""} sur ${pc.total} cette semaine.${cd ? ` Il reste environ ${cd.weeks} semaines avant le Bac.` : ""}</p>
+      <div class="mp-bar"><i style="width:${pc.total ? Math.round(pc.done / pc.total * 100) : 0}%"></i></div>
+    </div>
+    <p class="mp-note">Choisis une matière par jour, puis coche chaque séance quand elle est faite. Prévois 1 h 30 à 2 h par séance, avec une pause de 10 minutes. Les cases se vident chaque lundi.</p>
+    <div class="mp-days">${rows}</div>
+    <button type="button" class="btn-outline-sm mp-reset" onclick="mpPlanReset()">Recommencer avec le planning proposé</button>`;
+}
+
+function renderParcours() {
+  const home = document.getElementById("mp-pane-home");
+  if (!home) return;
+  const items = mpItems();
+  const plan = mpPlanGet();
+  const sub = document.getElementById("mp-sub");
+  if (sub) sub.textContent = mpSerie() ? "Série " + mpSerie() + " · ta progression, tes conseils et ton planning." : "Ta progression, tes conseils et ton planning.";
+  mpRenderHome(items, plan);
+  mpRenderMethod();
+  mpRenderPlan(items, plan);
+  mpTab(mpTabName);
+}
+function mpTab(name) {
+  mpTabName = ["home", "method", "plan"].includes(name) ? name : "home";
+  document.querySelectorAll(".mp-tab").forEach(b => {
+    const on = b.dataset.mp === mpTabName;
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-selected", on ? "true" : "false");
+  });
+  ["home", "method", "plan"].forEach(n => {
+    const el = document.getElementById("mp-pane-" + n);
+    if (el) el.classList.toggle("hidden", n !== mpTabName);
+  });
 }
