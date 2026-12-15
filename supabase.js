@@ -200,7 +200,7 @@ async function sbOnRegister(v) {
   try {
     const data = await sbRaw("/auth/v1/signup", {
       method: "POST",
-      body: { email: v.email, password: v.password, data: { full_name: v.name, serie: v.serie, city: v.city, terms_version: TERMS_VERSION } }
+      body: { email: v.email, password: v.password, data: { full_name: v.name, first_name: v.firstName, last_name: v.lastName, serie: v.serie, city: v.city, terms_version: TERMS_VERSION } }
     });
     const user = data && (data.user || (data.id ? data : null));
     if (user && Array.isArray(user.identities) && user.identities.length === 0) {

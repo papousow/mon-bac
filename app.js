@@ -385,13 +385,17 @@ function initAuthTabs() {
   // Soumission Inscription
   formReg.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const name = document.getElementById("reg-name").value.trim();
+    // Nom et prénom sont deux cases ; le site garde un nom complet « Prénom Nom » (les messages d'accueil utilisent le premier mot).
+    const lastName = document.getElementById("reg-lastname").value.trim().replace(/\s+/g, " ");
+    const firstName = document.getElementById("reg-firstname").value.trim().replace(/\s+/g, " ");
+    if (!lastName || !firstName) { showAuthAlert("Écris ton nom et ton prénom, chacun dans sa case."); return; }
+    const name = firstName + " " + lastName;
     const serie = document.getElementById("reg-serie").value;
     const city = document.getElementById("reg-city").value.trim();
     const email = document.getElementById("reg-email").value.trim().toLowerCase();
     const password = document.getElementById("reg-password").value;
 
-    if (SB.on) { await sbOnRegister({ name, serie, city, email, password }); return; }
+    if (SB.on) { await sbOnRegister({ name, firstName, lastName, serie, city, email, password }); return; }
 
     if (await isAdminId(email)) {
       showAuthAlert("Cet identifiant est réservé à l'administration.");
