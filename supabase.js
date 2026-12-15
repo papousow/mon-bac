@@ -39,6 +39,9 @@ function sbClearSession() {
 // ---------- Appels réseau ----------
 const SB_TIMEOUT_MS = 20000;          // appels normaux : 20 s
 const SB_TIMEOUT_UPLOAD_MS = 120000;  // envoi de fichiers (admin) : 2 min
+// Longueur minimale du mot de passe : la même valeur doit être réglée dans Supabase (Authentication > Sign In / Providers > Email).
+const SB_PW_MIN = 8;
+
 function sbMsg(data) {
   if (!data) return "";
   if (typeof data === "string") return data;
@@ -177,7 +180,8 @@ function sbAuthMessage(err) {
   if (/invalid login credentials/i.test(m)) return "E-mail ou mot de passe incorrect. Tu peux le changer avec « Mot de passe oublié ? ».";
   if (/email not confirmed/i.test(m)) return "Ton adresse e-mail n'est pas encore confirmée. Ouvre le message que MON BAC t'a envoyé, puis reconnecte-toi.";
   if (/already registered|already been registered/i.test(m)) return "Un compte existe déjà avec cet e-mail. Connectez-vous via l'onglet Connexion.";
-  if (/at least \d+ characters/i.test(m)) return "Le mot de passe doit avoir au moins 6 caractères.";
+  const mc = m.match(/at least (\d+) characters/i);
+  if (mc) return "Le mot de passe doit avoir au moins " + mc[1] + " caractères.";
   if (/rate limit|too many|over_email_send_rate_limit|security purposes/i.test(m) || (err && err.status === 429)) return "Trop de demandes pour le moment. Réessaie dans quelques minutes.";
   if (/signup.*disabled|signups not allowed/i.test(m)) return "Les inscriptions sont fermées pour le moment.";
   if (/invalid.*email|unable to validate email/i.test(m)) return "Cette adresse e-mail n'est pas valide.";
@@ -191,7 +195,7 @@ async function sbOnRegister(v) {
     return;
   }
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email)) { showAuthAlert("Entre une adresse e-mail valide (par exemple ton adresse Gmail)."); return; }
-  if (v.password.length < 6) { showAuthAlert("Le mot de passe doit avoir au moins 6 caractères."); return; }
+  if (v.password.length < SB_PW_MIN) { showAuthAlert("Le mot de passe doit avoir au moins " + SB_PW_MIN + " caractères."); return; }
   showAuthAlert("Création de ton compte…", true);
   try {
     const data = await sbRaw("/auth/v1/signup", {
@@ -269,7 +273,7 @@ async function sbOnReset(email) {
 }
 
 async function sbOnNewPassword(p1, p2) {
-  if (p1.length < 6) { showAuthAlert("Le nouveau mot de passe doit avoir au moins 6 caractères."); return; }
+  if (p1.length < SB_PW_MIN) { showAuthAlert("Le nouveau mot de passe doit avoir au moins " + SB_PW_MIN + " caractères."); return; }
   if (p1 !== p2) { showAuthAlert("Les deux mots de passe ne sont pas identiques."); return; }
   if (!SB.recovery) { showAuthAlert("Le lien a expiré. Demande un nouveau lien avec « Mot de passe oublié ? »."); showAuthForm("reset"); return; }
   try {

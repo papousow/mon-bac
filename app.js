@@ -518,8 +518,8 @@ function initAuthTabs() {
       showAuthAlert("La ville ne correspond pas à celle de ton inscription.");
       return;
     }
-    if (p1.length < 6) {
-      showAuthAlert("Le nouveau mot de passe doit avoir au moins 6 caractères.");
+    if (p1.length < 8) {
+      showAuthAlert("Le nouveau mot de passe doit avoir au moins 8 caractères.");
       return;
     }
     if (p1 !== p2) {
