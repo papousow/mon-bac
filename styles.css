@@ -2478,3 +2478,8 @@ html[data-theme="night"] {
 html[data-theme="night"] input::placeholder, html[data-theme="night"] textarea::placeholder { color: #8aa297; opacity: 1; }
 
 .admin-note-info { font-size: 0.84rem; color: var(--slate-600); background: var(--note-bg); border-left: 3px solid var(--note-line); padding: 0.6rem 0.8rem; border-radius: 6px; margin: 0 0 0.9rem; }
+
+/* Anti-robot (Cloudflare Turnstile) : discret, ne prend de la place que s'il affiche quelque chose */
+.captcha-box { display: flex; justify-content: center; margin: 0.6rem 0 0; min-height: 0; }
+.captcha-box.hidden { display: none; }
+#captcha-widget:empty { display: none; }

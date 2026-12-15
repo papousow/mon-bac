@@ -1,6 +1,7 @@
 // ==================== MON BAC ⇄ SUPABASE ====================
 // Comptes, pass, catalogue, corrigés et fichiers privés. Aucune bibliothèque externe : seulement fetch.
 // Tout ce fichier ne sert que si config.js dit « enabled: true » ; sinon MON BAC reste en mode hors ligne.
+const SB_CAPTCHA = { key: "", widget: null, token: "", waiters: [], loading: null, failed: false };
 const SB = { configured: false, on: false, url: "", key: "", session: null, me: null, recovery: null, lastCheck: 0, messages: [] };
 (function () {
   const c = typeof SUPABASE_CONFIG !== "undefined" ? SUPABASE_CONFIG : {};
@@ -8,6 +9,7 @@ const SB = { configured: false, on: false, url: "", key: "", session: null, me: 
   SB.key = String(c.key || "");
   SB.configured = !!(SB.url && SB.key);
   SB.on = SB.configured && c.enabled === true;
+  SB_CAPTCHA.key = String(c.captchaSiteKey || "").trim();
 })();
 
 const SB_SESSION_KEY = "monbac_sb_session";
@@ -41,6 +43,75 @@ const SB_TIMEOUT_MS = 20000;          // appels normaux : 20 s
 const SB_TIMEOUT_UPLOAD_MS = 120000;  // envoi de fichiers (admin) : 2 min
 // Longueur minimale du mot de passe : la même valeur doit être réglée dans Supabase (Authentication > Sign In / Providers > Email).
 const SB_PW_MIN = 8;
+
+// ---------- Anti-robot (Cloudflare Turnstile) ----------
+// Quand le réglage CAPTCHA de Supabase est allumé, l'inscription, la connexion, « mot de passe oublié » et
+// « renvoyer l'e-mail » exigent un jeton. Un jeton ne sert qu'une fois : on en redemande un après chaque envoi.
+function sbCaptchaScript() {
+  if (window.turnstile) return Promise.resolve();
+  if (SB_CAPTCHA.loading) return SB_CAPTCHA.loading;
+  SB_CAPTCHA.loading = new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    s.async = true;
+    const timer = setTimeout(() => reject(new Error("timeout")), 20000);
+    s.onload = () => { clearTimeout(timer); window.turnstile ? resolve() : reject(new Error("absent")); };
+    s.onerror = () => { clearTimeout(timer); reject(new Error("load")); };
+    document.head.appendChild(s);
+  }).catch(e => { SB_CAPTCHA.loading = null; throw e; });
+  return SB_CAPTCHA.loading;
+}
+function sbCaptchaFail() {
+  SB_CAPTCHA.failed = true;
+  const e = new Error("La vérification anti-robot n'a pas pu se charger. Vérifie ta connexion internet, puis réessaie.");
+  e.network = true;
+  SB_CAPTCHA.waiters.splice(0).forEach(w => { clearTimeout(w.timer); w.rej(e); });
+}
+function sbCaptchaEnsure(formName) {
+  if (!SB.on || !SB_CAPTCHA.key) return;
+  const box = document.getElementById("captcha-box");
+  if (box) box.classList.toggle("hidden", formName === "newpass");
+  if (SB_CAPTCHA.widget !== null || (SB_CAPTCHA.loading && !SB_CAPTCHA.failed)) return;
+  SB_CAPTCHA.failed = false;
+  sbCaptchaScript().then(() => {
+    const host = document.getElementById("captcha-widget");
+    if (!host || SB_CAPTCHA.widget !== null) return;
+    SB_CAPTCHA.widget = window.turnstile.render(host, {
+      sitekey: SB_CAPTCHA.key,
+      language: "fr",
+      theme: "auto",
+      size: window.innerWidth < 360 ? "compact" : "normal",
+      callback: t => { SB_CAPTCHA.token = t; SB_CAPTCHA.waiters.splice(0).forEach(w => { clearTimeout(w.timer); w.res(t); }); },
+      "expired-callback": () => { SB_CAPTCHA.token = ""; },
+      "error-callback": () => { SB_CAPTCHA.token = ""; return true; }
+    });
+  }).catch(() => sbCaptchaFail());
+}
+async function sbCaptchaToken() {
+  if (!SB_CAPTCHA.key) return "";
+  if (SB_CAPTCHA.failed) { SB_CAPTCHA.loading = null; }
+  sbCaptchaEnsure();
+  if (SB_CAPTCHA.token) return SB_CAPTCHA.token;
+  showAuthAlert("Vérification anti-robot en cours…", true);
+  return new Promise((res, rej) => {
+    const timer = setTimeout(() => {
+      SB_CAPTCHA.waiters = SB_CAPTCHA.waiters.filter(w => w.timer !== timer);
+      const e = new Error("La vérification anti-robot a pris trop de temps. Réessaie dans un instant.");
+      e.network = true; rej(e);
+    }, 25000);
+    SB_CAPTCHA.waiters.push({ res, rej, timer });
+  });
+}
+function sbCaptchaReset() {
+  SB_CAPTCHA.token = "";
+  try { if (SB_CAPTCHA.widget !== null && window.turnstile) window.turnstile.reset(SB_CAPTCHA.widget); } catch (e) { /* le widget se rechargera */ }
+}
+// Appelle fn(meta) avec le jeton prêt à joindre à la requête (undefined si l'anti-robot est éteint), puis en redemande un.
+async function sbWithCaptcha(fn) {
+  const t = await sbCaptchaToken();
+  try { return await fn(t ? { captcha_token: t } : undefined); }
+  finally { if (t) sbCaptchaReset(); }
+}
 
 function sbMsg(data) {
   if (!data) return "";
@@ -177,6 +248,7 @@ function sbSafeName(name) {
 function sbAuthMessage(err) {
   const m = String(err && err.message || "");
   if (err && err.network) return m;
+  if (/captcha/i.test(m)) return "La vérification anti-robot n'a pas été acceptée. Attends quelques secondes, puis réessaie.";
   if (/invalid login credentials/i.test(m)) return "E-mail ou mot de passe incorrect. Tu peux le changer avec « Mot de passe oublié ? ».";
   if (/email not confirmed/i.test(m)) return "Ton adresse e-mail n'est pas encore confirmée. Ouvre le message que MON BAC t'a envoyé, puis reconnecte-toi.";
   if (/already registered|already been registered/i.test(m)) return "Un compte existe déjà avec cet e-mail. Connectez-vous via l'onglet Connexion.";
@@ -198,10 +270,10 @@ async function sbOnRegister(v) {
   if (v.password.length < SB_PW_MIN) { showAuthAlert("Le mot de passe doit avoir au moins " + SB_PW_MIN + " caractères."); return; }
   showAuthAlert("Création de ton compte…", true);
   try {
-    const data = await sbRaw("/auth/v1/signup", {
+    const data = await sbWithCaptcha(meta => sbRaw("/auth/v1/signup", {
       method: "POST",
-      body: { email: v.email, password: v.password, data: { full_name: v.name, first_name: v.firstName, last_name: v.lastName, serie: v.serie, city: v.city, terms_version: TERMS_VERSION } }
-    });
+      body: { email: v.email, password: v.password, data: { full_name: v.name, first_name: v.firstName, last_name: v.lastName, serie: v.serie, city: v.city, terms_version: TERMS_VERSION }, ...(meta ? { gotrue_meta_security: meta } : {}) }
+    }));
     const user = data && (data.user || (data.id ? data : null));
     if (user && Array.isArray(user.identities) && user.identities.length === 0) {
       showAuthAlert("Un compte existe déjà avec cet e-mail. Connectez-vous via l'onglet Connexion.");
@@ -225,7 +297,7 @@ async function sbOnRegister(v) {
 async function sbOnLogin(email, password) {
   showAuthAlert("Connexion…", true);
   try {
-    const t = await sbRaw("/auth/v1/token?grant_type=password", { method: "POST", body: { email, password } });
+    const t = await sbWithCaptcha(meta => sbRaw("/auth/v1/token?grant_type=password", { method: "POST", body: { email, password, ...(meta ? { gotrue_meta_security: meta } : {}) } }));
     sbSaveSession(t);
     await sbEnterApp();
   } catch (err) {
@@ -250,7 +322,7 @@ function sbOfferResend(email) {
   b.addEventListener("click", async () => {
     b.disabled = true;
     try {
-      await sbRaw("/auth/v1/resend", { method: "POST", body: { type: "signup", email } });
+      await sbWithCaptcha(meta => sbRaw("/auth/v1/resend", { method: "POST", body: { type: "signup", email, ...(meta ? { gotrue_meta_security: meta } : {}) } }));
       showAuthAlert("E-mail de confirmation renvoyé à " + email + ". Regarde aussi dans les courriers indésirables (spam).", true);
     } catch (err) {
       b.disabled = false;
@@ -265,7 +337,7 @@ async function sbOnReset(email) {
   showAuthAlert("Envoi du lien…", true);
   try {
     const back = encodeURIComponent(location.origin + location.pathname);
-    await sbRaw("/auth/v1/recover?redirect_to=" + back, { method: "POST", body: { email } });
+    await sbWithCaptcha(meta => sbRaw("/auth/v1/recover?redirect_to=" + back, { method: "POST", body: { email, ...(meta ? { gotrue_meta_security: meta } : {}) } }));
     showAuthAlert("Si un compte existe avec cet e-mail, un lien pour choisir un nouveau mot de passe vient d'être envoyé. Pense à regarder dans les courriers indésirables.", true);
   } catch (err) {
     showAuthAlert(sbAuthMessage(err));
@@ -606,7 +678,7 @@ async function sbBoot() {
     return;
   }
   const saved = sbLoadSession();
-  if (!saved) { resetAuthForms(); return; }
+  if (!saved) { resetAuthForms(); sbCaptchaEnsure("register"); return; }
   SB.session = saved;
   try {
     await sbEnterApp();
@@ -615,6 +687,7 @@ async function sbBoot() {
     if (err.network) { showAuthAlert(err.message); return; }
     sbClearSession();
     resetAuthForms();
+    sbCaptchaEnsure("login");
     showAuthAlert("Reconnecte-toi pour continuer.");
   }
 }

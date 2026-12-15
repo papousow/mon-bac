@@ -348,6 +348,7 @@ function showAuthForm(name) {
   const np = document.getElementById("form-newpass");
   if (np) np.classList.toggle("hidden", name !== "newpass");
   hideAuthAlert();
+  if (SB.on && typeof sbCaptchaEnsure === "function") sbCaptchaEnsure(name);
 }
 
 // Vide les trois formulaires : rien de ce qu'un élève a tapé ne reste à l'écran.

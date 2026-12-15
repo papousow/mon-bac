@@ -6,5 +6,9 @@
 const SUPABASE_CONFIG = {
   enabled: true,
   url: "https://fdnuxvtlixbmlxxsklgi.supabase.co",
-  key: "sb_publishable_4cGKA-NCHDSLHeR-UoYQQw_G6nlamIZ"
+  key: "sb_publishable_4cGKA-NCHDSLHeR-UoYQQw_G6nlamIZ",
+  // Anti-robot (Cloudflare Turnstile) : la « Site key » est publique, faite pour être écrite ici.
+  // Ne jamais écrire ici la clé secrète de Turnstile : elle se saisit seulement dans Supabase.
+  // Vide = pas d'anti-robot (le réglage CAPTCHA de Supabase doit alors rester éteint).
+  captchaSiteKey: ""
 };

@@ -3,19 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <!-- Protection du navigateur : le site ne peut parler qu'à lui-même et à sa base MON BAC (Supabase) ; pas de plugins, pas de <base>, formulaires internes seulement. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://fdnuxvtlixbmlxxsklgi.supabase.co; connect-src 'self' https://fdnuxvtlixbmlxxsklgi.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://fdnuxvtlixbmlxxsklgi.supabase.co; connect-src 'self' https://fdnuxvtlixbmlxxsklgi.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <!-- Anti-cadre : GitHub Pages ne peut pas envoyer l'en-tête frame-ancestors, donc s'il est affiché dans le cadre d'un autre site, le site se cache aussitôt (impossible de piéger un clic) et tente de s'en libérer. -->
   <script>if (window.top !== window.self) { document.documentElement.style.display = "none"; try { window.top.location = window.self.location; } catch (e) { /* rien : la page reste cachée */ } }</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" id="meta-theme-color" content="#022c22" />
   <!-- Thèmes (Émeraude, Océan, Nuit) : appliqués avant l'affichage, pour éviter tout clignotement -->
-  <script src="theme.js?v=32"></script>
+  <script src="theme.js?v=33"></script>
   <title>MON BAC — Annales, Exercices, Devoirs, Cours & Corrigés du Baccalauréat (Mali)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=32" />
+  <link rel="stylesheet" href="styles.css?v=33" />
   <link rel="icon" href="data:,">
 </head>
 <body>
@@ -221,6 +221,8 @@
           </div>
           <button type="submit" class="btn-primary-full">Enregistrer mon nouveau mot de passe</button>
         </form>
+
+        <div id="captcha-box" class="captcha-box hidden"><div id="captcha-widget"></div></div>
 
         <div class="auth-theme"><span class="auth-theme-label">Apparence</span>
           <div class="theme-picker compact" role="group" aria-label="Apparence du site">
@@ -1089,11 +1091,11 @@
           <div class="payment-methods-grid">
             <label class="pay-method selected">
               <input type="radio" name="pay_operator" value="Orange Money Mali" checked />
-              <img class="pay-logo" src="logos/orange-money.png?v=32" alt="" width="112" height="31" /><span>Orange Money</span>
+              <img class="pay-logo" src="logos/orange-money.png?v=33" alt="" width="112" height="31" /><span>Orange Money</span>
             </label>
             <label class="pay-method">
               <input type="radio" name="pay_operator" value="Wave Mali" />
-              <img class="pay-logo" src="logos/wave.png?v=32" alt="" width="36" height="36" /><span>Wave</span>
+              <img class="pay-logo" src="logos/wave.png?v=33" alt="" width="36" height="36" /><span>Wave</span>
             </label>
             <label class="pay-method">
               <input type="radio" name="pay_operator" value="Carte Bancaire" />
@@ -1132,9 +1134,9 @@
     </div>
   </div>
 
-  <script src="data.js?v=32"></script>
-  <script src="config.js?v=32"></script>
-  <script src="supabase.js?v=32"></script>
-  <script src="app.js?v=32"></script>
+  <script src="data.js?v=33"></script>
+  <script src="config.js?v=33"></script>
+  <script src="supabase.js?v=33"></script>
+  <script src="app.js?v=33"></script>
 </body>
 </html>
