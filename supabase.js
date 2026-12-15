@@ -312,15 +312,19 @@ async function sbLoadMe() {
     sbGet("profiles", `select=*&id=eq.${uid}`),
     sbGet("user_roles", `select=role&user_id=eq.${uid}`),
     sbApi("/rest/v1/rpc/has_active_pass", { method: "POST", body: {} }),
-    sbGet("passes", `select=ends_at&user_id=eq.${uid}&order=ends_at.desc&limit=1`),
+    sbGet("passes", `select=ends_at,source&user_id=eq.${uid}&order=ends_at.desc`),
     sbGet("suspensions", `select=user_id&user_id=eq.${uid}`),
     sbGet("payments", `select=id&user_id=eq.${uid}&status=eq.pending&limit=1`)
   ]);
   const isAdmin = roles.some(r => r.role === "admin");
+  const passUntil = active === true && !isAdmin && last.length ? last[0].ends_at : "";
   SB.me = {
     profile: prof[0] || {},
     isAdmin,
-    passUntil: active === true && !isAdmin && last.length ? last[0].ends_at : "",
+    passUntil,
+    // Semaine gratuite : le Pass qui finit le plus tard est l'essai (un Pass payé finit toujours après).
+    passTrial: !!passUntil && last[0].source === "essai",
+    trialEnded: !passUntil && !isAdmin && last.some(r => r.source === "essai"),
     suspended: susp.length > 0,
     pending: pend.length > 0
   };
@@ -337,6 +341,8 @@ function sbBuildUser(me) {
     city: p.city || "",
     hasPass: !!(me.isAdmin || me.passUntil),
     passUntil: me.passUntil || "",
+    passTrial: !!me.passTrial,
+    trialEnded: !!me.trialEnded,
     isAdmin: me.isAdmin,
     status: me.suspended ? "SUSPENDED" : "ACTIVE",
     termsVersion: p.terms_version || "",
@@ -401,8 +407,12 @@ async function sbLoadAdminData() {
   const admins = new Set(roles.map(r => r.user_id));
   const suspended = new Set(susp.map(s => s.user_id));
   const activePass = new Map();
+  const trialUsers = new Set();
   passes.forEach(p => {
-    if (Date.parse(p.starts_at) <= nowMs && Date.parse(p.ends_at) > nowMs && !activePass.has(p.user_id)) activePass.set(p.user_id, p);
+    if (Date.parse(p.starts_at) > nowMs || Date.parse(p.ends_at) <= nowMs) return;
+    // La semaine gratuite n'est pas un Pass payé ni accordé : elle est comptée à part.
+    if (p.source === "essai") { trialUsers.add(p.user_id); return; }
+    if (!activePass.has(p.user_id)) activePass.set(p.user_id, p);
   });
   const lastPay = new Map();
   payments.forEach(p => { if (!lastPay.has(p.user_id)) lastPay.set(p.user_id, p); });
@@ -414,6 +424,7 @@ async function sbLoadAdminData() {
       id: p.id, name: p.full_name || p.email || "—", email: p.email || "", serie: p.serie || "—", city: p.city || "",
       registeredAt: String(p.created_at || "").slice(0, 10),
       hasPass: !!ap,
+      onTrial: !ap && trialUsers.has(p.id),
       operator: lp && lp.operator ? lp.operator : (ap && ap.source === "admin" ? "Activation Admin" : "-"),
       status: suspended.has(p.id) ? "SUSPENDED" : "ACTIVE"
     };
@@ -467,10 +478,14 @@ async function sbRefreshAccess(force) {
   try { me = await sbLoadMe(); } catch (e) { return; }
   if (me.suspended) { logoutUser(); showAuthAlert("Ce compte a été suspendu par l'administration MON BAC."); return; }
   const had = !!currentUser.hasPass;
+  const hadTrial = !!currentUser.passTrial;
   currentUser.hasPass = !!me.passUntil;
   currentUser.passUntil = me.passUntil || "";
+  currentUser.passTrial = !!me.passTrial;
+  currentUser.trialEnded = !!me.trialEnded;
   currentUser.pendingPayment = me.pending;
-  if (had === currentUser.hasPass) return;
+  if (had === currentUser.hasPass && hadTrial === currentUser.passTrial) return;
+  if (had === currentUser.hasPass) { updateTopbarUI(); renderRubriques(); return; }
   if (currentUser.hasPass) { try { await sbLoadSolutions(); } catch (e) { /* on réessaiera */ } } else sbForgetSolutions();
   updateTopbarUI();
   renderCatalog();

@@ -677,6 +677,17 @@ function declineTerms() {
   showAuthAlert("Vous devez accepter les conditions d'utilisation pour utiliser MON BAC.");
 }
 
+// Semaine gratuite : jours restants d'après la fin du Pass d'essai (l'accès, lui, est décidé par le serveur).
+function trialDaysLeft(u) {
+  const end = u && u.passUntil ? new Date(u.passUntil) : null;
+  if (!end || isNaN(end)) return null;
+  return Math.max(1, Math.ceil((end - new Date()) / 864e5));
+}
+function trialBadgeText(u) {
+  const d = trialDaysLeft(u);
+  return d === null ? "🎁 Essai gratuit" : `🎁 Essai gratuit : ${d} jour${d > 1 ? "s" : ""}`;
+}
+
 function updateTopbarUI() {
   const initials = currentUser.name.split(" ").map(p => p[0]).join("").slice(0, 2).toUpperCase();
   document.getElementById("user-avatar-initials").textContent = initials;
@@ -692,6 +703,11 @@ function updateTopbarUI() {
   if (currentUser.isAdmin) {
     upgradeBtn.classList.add("hidden");
     activeBadge.textContent = "🛡️ Mode Admin Total";
+    activeBadge.classList.remove("hidden");
+  } else if (currentUser.hasPass && currentUser.passTrial) {
+    // Semaine gratuite : le bouton du Pass reste visible pour payer quand on veut.
+    upgradeBtn.classList.remove("hidden");
+    activeBadge.textContent = trialBadgeText(currentUser);
     activeBadge.classList.remove("hidden");
   } else if (currentUser.hasPass) {
     upgradeBtn.classList.add("hidden");
@@ -1526,7 +1542,7 @@ function renderSolutionInto(pane, it, alive) {
     pane.innerHTML = `
       <div class="locked-solution-box">
         <div style="font-size:2.4rem;">🔒</div>
-        <h4>Corrigé réservé aux membres Pass Annuel</h4>
+        <h4>${currentUser && currentUser.trialEnded ? "Ta semaine gratuite est terminée" : "Corrigé réservé aux membres Pass Annuel"}</h4>
         <p style="max-width:520px;margin:0 auto 1.2rem;color:var(--slate-700);">
           Débloque tous les corrigés disponibles sur MON BAC, y compris ceux qui seront ajoutés, pendant 1 an pour seulement <strong>1 000 FCFA</strong>.
         </p>
@@ -2080,7 +2096,9 @@ function renderAdminStudents() {
           ? `<span class="status-badge status-suspended">Suspendu</span>`
           : (s.hasPass
               ? `<span class="status-badge status-paid">Pass Actif (1 000 F)</span>`
-              : `<span class="status-badge status-free">Gratuit</span>`)}
+              : (s.onTrial
+                  ? `<span class="status-badge status-free">Essai gratuit</span>`
+                  : `<span class="status-badge status-free">Gratuit</span>`))}
       </td>
       <td data-label="Actions" class="cell-actions">
         <button class="admin-btn-xs" data-id="${esc(s.id)}" onclick="viewStudentDetail(this.dataset.id)">👁️ Fiche</button>
@@ -2105,7 +2123,7 @@ function viewStudentDetail(id) {
       <p><strong>Série du Bac :</strong> ${esc(s.serie)}</p>
       <p><strong>Ville / Centre :</strong> ${esc(s.city || "Non renseignée")}</p>
       <p><strong>Date d'inscription :</strong> ${esc(s.registeredAt)}</p>
-      <p><strong>Abonnement Pass Annuel :</strong> ${s.hasPass ? "✅ Actif (1 000 FCFA / an)" : "❌ Compte Gratuit"}</p>
+      <p><strong>Abonnement Pass Annuel :</strong> ${s.hasPass ? "✅ Actif (1 000 FCFA / an)" : (s.onTrial ? "🎁 Semaine gratuite en cours" : "❌ Compte Gratuit")}</p>
       <p><strong>Opérateur :</strong> ${esc(s.operator || "-")}</p>
       <p><strong>État du compte :</strong> ${esc(s.status)}</p>
     </div>
@@ -2535,6 +2553,13 @@ function mpFrDate(d) { return d.toLocaleDateString("fr-FR", { day: "numeric", mo
 function mpPassHtml() {
   const u = currentUser;
   if (!u || u.isAdmin) return "";
+  if (u.hasPass && u.passTrial) {
+    const d = trialDaysLeft(u);
+    const end = new Date(u.passUntil);
+    const when = d === null || isNaN(end) ? "" : ` Il te reste ${d} jour${d > 1 ? "s" : ""} (jusqu'au ${mpFrDate(end)}).`;
+    return `<div class="mp-card mp-pass on"><strong>🎁 Semaine gratuite : corrigés ouverts</strong><p>Tous les corrigés sont débloqués.${esc(when)} Ensuite, ils se verrouillent : le Pass Annuel coûte 1 000 FCFA pour 12 mois.</p>
+    <button type="button" class="btn-gold-sm" onclick="openModal('payment-modal')"><svg class="ico" aria-hidden="true"><use href="#i-crown"/></svg>Prendre le Pass</button></div>`;
+  }
   if (u.hasPass) {
     let when = "";
     const end = u.passUntil ? new Date(u.passUntil) : null;
@@ -2546,6 +2571,10 @@ function mpPassHtml() {
   }
   if (u.pendingPayment) {
     return `<div class="mp-card mp-pass"><strong>⏳ Demande de Pass en cours</strong><p>Ton paiement est en cours de vérification. Tu seras prévenu dans ta messagerie dès que le Pass est activé.</p></div>`;
+  }
+  if (u.trialEnded) {
+    return `<div class="mp-card mp-pass"><strong>⌛ Ta semaine gratuite est terminée</strong><p>Les corrigés sont verrouillés. Le Pass Annuel (1 000 FCFA pour 12 mois) les rouvre tous, sujets et exercices.</p>
+    <button type="button" class="btn-gold-sm" onclick="openModal('payment-modal')"><svg class="ico" aria-hidden="true"><use href="#i-crown"/></svg>Prendre le Pass</button></div>`;
   }
   return `<div class="mp-card mp-pass"><strong>🔒 Corrigés verrouillés</strong><p>Le Pass Annuel (1 000 FCFA) débloque tous les corrigés des sujets et des exercices.</p>
     <button type="button" class="btn-gold-sm" onclick="openModal('payment-modal')"><svg class="ico" aria-hidden="true"><use href="#i-crown"/></svg>Prendre le Pass</button></div>`;
