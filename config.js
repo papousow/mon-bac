@@ -10,5 +10,5 @@ const SUPABASE_CONFIG = {
   // Anti-robot (Cloudflare Turnstile) : la « Site key » est publique, faite pour être écrite ici.
   // Ne jamais écrire ici la clé secrète de Turnstile : elle se saisit seulement dans Supabase.
   // Vide = pas d'anti-robot (le réglage CAPTCHA de Supabase doit alors rester éteint).
-  captchaSiteKey: "0x4AAAAAAGxFfc917VUpSCBA"
+  captchaSiteKey: ""
 };
