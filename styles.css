@@ -2554,3 +2554,19 @@ button.mp-subj-link:hover .mp-subj-head b { color: var(--emerald-600); }
 .pw-toggle .ico { width: 22px; height: 22px; }
 .pw-toggle[aria-pressed="true"] { color: var(--emerald-700); }
 
+
+
+/* ==================== v41 : réouverture de la session sans passer par la page de connexion ==================== */
+.boot-splash { display: none; }
+html.sb-restoring #auth-gate { display: none; }
+html.sb-restoring .boot-splash {
+  display: flex; position: fixed; inset: 0; z-index: 9999;
+  flex-direction: column; align-items: center; justify-content: center; gap: 1.1rem;
+  background: radial-gradient(circle at 15% 20%, var(--emerald-800) 0%, var(--emerald-950) 55%, var(--emerald-990) 100%);
+  color: var(--white);
+}
+.boot-mark { font-family: 'Playfair Display', Georgia, serif; font-weight: 800; font-size: 2rem; letter-spacing: 0.14em; color: var(--gold-400); }
+.boot-spin { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, 0.22); border-top-color: var(--gold-400); animation: boot-turn 0.9s linear infinite; }
+.boot-text { font-size: 0.95rem; font-weight: 600; opacity: 0.85; }
+@keyframes boot-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .boot-spin { animation-duration: 2.4s; } }

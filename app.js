@@ -177,6 +177,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Mode serveur (Supabase) : la session et les données viennent du serveur, pas du navigateur.
   if (SB.on) { sbBoot(); return; }
+  document.documentElement.classList.remove("sb-restoring");
 
   const savedUser = localStorage.getItem("monbac_current_user");
   if (savedUser) {

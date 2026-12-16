@@ -690,8 +690,12 @@ function sbWarmConnection() {
   } catch (e) { /* facultatif */ }
 }
 
+// v41 : fin de la réouverture de session : la page de connexion peut s'afficher si elle est nécessaire.
+function sbBootDone() { document.documentElement.classList.remove("sb-restoring"); }
+
 async function sbBoot() {
   sbWarmConnection();
+  setTimeout(sbBootDone, 20000); // filet : si le serveur ne répond pas du tout, on montre la page de connexion plutôt que l'attente sans fin
   sbApplyUi();
   document.addEventListener("click", e => {
     const a = e.target.closest && e.target.closest('a[href^="sb:"]');
@@ -705,6 +709,7 @@ async function sbBoot() {
 
   const hash = sbParseHash();
   if (hash && (hash.error || hash.error_description || (hash.access_token && (hash.type === "recovery" || hash.type === "signup")))) {
+    sbBootDone();
     history.replaceState(null, "", location.pathname + location.search);
     if (hash.access_token && hash.type === "signup") {
       // Lien de confirmation d'inscription : on n'utilise pas le jeton, l'élève se connecte avec son mot de passe.
@@ -726,11 +731,13 @@ async function sbBoot() {
     return;
   }
   const saved = sbLoadSession();
-  if (!saved) { resetAuthForms(); sbCaptchaEnsure("register"); return; }
+  if (!saved) { sbBootDone(); resetAuthForms(); sbCaptchaEnsure("register"); return; }
   SB.session = saved;
   try {
     await sbEnterApp();
+    sbBootDone();
   } catch (err) {
+    sbBootDone();
     if (err.handled) return;
     if (err.network) { showAuthAlert(err.message); return; }
     sbClearSession();
