@@ -401,6 +401,7 @@ function sbStartHeartbeat() {
 function sbStopHeartbeat() { clearInterval(SB.hbTimer); SB.hbTimer = null; }
 
 // ---------- Données de l'utilisateur ----------
+const SB_DELETED_MSG = "Ce compte a été supprimé par l'administration MON BAC. Tu peux créer un nouveau compte avec la même adresse e-mail.";
 async function sbLoadMe() {
   const uid = SB.session.user.id;
   // Le serveur décide seul si le Pass est actif (son horloge, pas celle du téléphone).
@@ -422,7 +423,9 @@ async function sbLoadMe() {
     passTrial: !!passUntil && last[0].source === "essai",
     trialEnded: !passUntil && !isAdmin && last.some(r => r.source === "essai"),
     suspended: susp.length > 0,
-    pending: pend.length > 0
+    pending: pend.length > 0,
+    // Profil absent : le compte a été supprimé par l'administration (le profil est créé en même temps que le compte).
+    deleted: !isAdmin && prof.length === 0
   };
   return SB.me;
 }
@@ -581,6 +584,11 @@ async function sbEnterApp() {
     const catalogue = sbLoadCatalogue();
     catalogue.catch(() => {}); // si le profil échoue d'abord, pas d'erreur « non gérée »
     const me = await sbLoadMe();
+    if (me.deleted) {
+      await sbSignOut();
+      showAuthAlert(SB_DELETED_MSG);
+      const e = new Error("supprime"); e.handled = true; throw e;
+    }
     if (me.suspended && !me.isAdmin) {
       await sbSignOut();
       showAuthAlert("Ce compte a été suspendu par l'administration MON BAC.");
@@ -611,6 +619,7 @@ async function sbRefreshAccess(force) {
   sbLoadMessages().catch(() => {});
   let me;
   try { me = await sbLoadMe(); } catch (e) { return; }
+  if (me.deleted) { logoutUser(); showAuthAlert(SB_DELETED_MSG); return; }
   if (me.suspended) { logoutUser(); showAuthAlert("Ce compte a été suspendu par l'administration MON BAC."); return; }
   const had = !!currentUser.hasPass;
   const hadTrial = !!currentUser.passTrial;
@@ -853,6 +862,29 @@ async function sbAdminToggleSuspend(id) {
     else await sbInsert("suspensions", { user_id: id });
     await sbAdminReload();
   } catch (err) { alert(sbAuthMessage(err)); }
+}
+
+// Supprime le compte d'un élève (profil, Pass, paiements, messages) pour qu'il puisse s'inscrire de nouveau.
+// Tout se passe côté serveur, dans une fonction réservée à l'administration.
+let sbDeleting = false;
+async function sbAdminDeleteStudent(id) {
+  const s = allStudents.find(x => x.id === id);
+  if (!s || sbDeleting) return;
+  if (!confirm(`Supprimer le compte de ${s.name} (${s.email}) ?\n\nSon profil, son Pass, ses demandes de paiement et ses messages seront effacés. Cette personne pourra ensuite créer un nouveau compte avec la même adresse e-mail.\n\nCette action est définitive.`)) return;
+  if (s.hasPass && !confirm(`Attention : ${s.name} a un Pass actif. Il sera perdu avec le compte.\n\nSupprimer quand même ?`)) return;
+  sbDeleting = true;
+  try {
+    await sbApi("/rest/v1/rpc/admin_delete_user", { method: "POST", body: { p_user: id } });
+    closeModal("student-detail-modal");
+    await sbAdminReload();
+    alert(`Le compte de ${s.name} est supprimé. Cette personne peut maintenant s'inscrire de nouveau avec ${s.email}.`);
+  } catch (err) {
+    const m = String(err && err.message || "");
+    if (/introuvable/i.test(m)) { await sbAdminReload().catch(() => {}); alert("Ce compte n'existe plus : la liste a été mise à jour."); }
+    else if (/acces refuse|permission denied/i.test(m) || (err && (err.status === 401 || err.status === 403))) alert("Suppression refusée : seul l'administrateur connecté peut supprimer un compte.");
+    else if (/administrateur|propre compte/i.test(m)) alert("Ce compte ne peut pas être supprimé (" + m + ").");
+    else alert("Suppression impossible : " + sbAuthMessage(err));
+  } finally { sbDeleting = false; }
 }
 
 async function sbAdminPayment(id, action) {

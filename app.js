@@ -2292,6 +2292,7 @@ function renderAdminStudents() {
         <button class="admin-btn-xs text-danger" data-id="${esc(s.id)}" onclick="adminToggleSuspend(this.dataset.id)">
           ${s.status === "SUSPENDED" ? "Réactiver" : "Suspendre"}
         </button>
+        <button class="admin-btn-xs text-danger" data-id="${esc(s.id)}" onclick="adminDeleteStudent(this.dataset.id)" title="Supprimer le compte : l'élève pourra se réinscrire">🗑️ Supprimer</button>
       </td>
     </tr>
   `).join("");
@@ -2329,6 +2330,16 @@ function adminToggleStudentPass(id) {
   if (!s) return;
   s.hasPass = !s.hasPass;
   if (s.hasPass && (!s.operator || s.operator === "-")) s.operator = "Activation Admin";
+  saveStorage();
+  renderAdminDashboard();
+}
+
+function adminDeleteStudent(id) {
+  if (SB.on) { sbAdminDeleteStudent(id); return; }
+  const s = allStudents.find(st => st.id === id);
+  if (!s) return;
+  if (!confirm(`Supprimer le compte de ${s.name} (${s.email}) sur cet appareil ?\n\nCette personne pourra ensuite s'inscrire de nouveau.`)) return;
+  allStudents = allStudents.filter(st => st.id !== id);
   saveStorage();
   renderAdminDashboard();
 }
