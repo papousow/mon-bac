@@ -1549,6 +1549,7 @@ function openViewer(itemId, initialTab = "statement") {
   const allItems = [...allAnnales, ...allExercises];
   const found = allItems.find(it => it.id === itemId);
   if (!found) return;
+  if (typeof SB !== "undefined" && SB.on && SB.solFailed && currentUser && (currentUser.hasPass || currentUser.isAdmin)) sbStartSolutions();
   closeAnyViewer();
   currentViewerItem = found;
   const it = currentViewerItem;
@@ -1655,6 +1656,12 @@ function renderSolutionInto(pane, it, alive) {
         </button>
       </div>
     `;
+  } else if (typeof SB !== "undefined" && SB.on && it.hasSolution && !it.solution && !(it.filesSolution && it.filesSolution.length) && (SB.solPending || SB.solFailed)) {
+    // les corrigés arrivent en arrière-plan juste après la connexion
+    pane.classList.add("rich");
+    pane.innerHTML = SB.solFailed
+      ? `<div class="link-box"><p>Le corrigé n'a pas pu être chargé. Vérifie ta connexion, puis ferme et rouvre ce sujet.</p></div>`
+      : `<div class="link-box"><p>Chargement du corrigé…</p></div>`;
   } else {
     // corrigé débloqué : texte rédigé sur MON BAC, fichiers ajoutés par l'admin et/ou copie hébergée sur MON BAC
     const hasMarkup = /^## /m.test(it.solution || "");

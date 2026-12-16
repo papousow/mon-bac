@@ -372,6 +372,7 @@ async function sbSignOut() {
   sbClearSession();
   sbUrlCache.clear();
   allAnnales = []; allExercises = []; allStudents = []; allTransactions = []; SB.messages = [];
+  SB.solPromise = null; SB.solPending = false; SB.solFailed = false;
   sbStopAdminWatch();
   if (s) { try { await sbRaw("/auth/v1/logout", { method: "POST", token: s.access_token }); } catch (e) { /* déjà déconnecté */ } }
 }
@@ -444,7 +445,9 @@ function sbRowToItem(r) {
 }
 
 async function sbLoadCatalogue() {
+  const sess = SB.session;
   const rows = await sbGetAll("documents", "select=*&order=id");
+  if (SB.session !== sess) return; // l'élève s'est déconnecté (ou compte suspendu) pendant le chargement
   const items = rows.filter(r => r.published).map(sbRowToItem);
   allAnnales = items.filter(i => i.category === "annale");
   allExercises = items.filter(i => i.category !== "annale");
@@ -463,7 +466,37 @@ async function sbLoadSolutions() {
   });
 }
 function sbForgetSolutions() {
+  SB.solPromise = null; SB.solPending = false; SB.solFailed = false;
   [...allAnnales, ...allExercises].forEach(it => { delete it.solution; delete it.solutionPdf; delete it.filesSolution; });
+}
+
+// Les corrigés (plusieurs centaines de ko) se chargent en arrière-plan : l'accueil s'ouvre sans les attendre.
+// Trois essais ; si le lecteur est ouvert sur un corrigé en attente, son onglet se remplit dès l'arrivée.
+function sbStartSolutions() {
+  if (!SB.on || !SB.session) return Promise.resolve();
+  const uid = SB.session.user.id;
+  SB.solPending = true; SB.solFailed = false;
+  const attempt = async n => {
+    try { await sbLoadSolutions(); return true; }
+    catch (e) {
+      if (n >= 2 || (e && e.authExpired)) return false;
+      await new Promise(r => setTimeout(r, n ? 4000 : 1500));
+      return attempt(n + 1);
+    }
+  };
+  const p = attempt(0).then(ok => {
+    if (SB.solPromise !== p) { if (!SB.solPromise) sbForgetSolutions(); return; }
+    SB.solPending = false; SB.solFailed = !ok;
+    if (!SB.session || !currentUser || currentUser.id !== uid) { sbForgetSolutions(); return; }
+    if (currentUser.isAdmin) renderAdminDashboard();
+    sbRefreshViewerSolution();
+  });
+  SB.solPromise = p;
+  return p;
+}
+function sbRefreshViewerSolution() {
+  const m = document.getElementById("viewer-modal");
+  if (currentViewerItem && m && !m.classList.contains("hidden")) { renderSolutionPane(); updateViewerFooterButtons(); }
 }
 
 const sbFmtDate = iso => String(iso || "").replace("T", " ").slice(0, 16);
@@ -519,6 +552,9 @@ async function sbLoadAdminData() {
 // Connexion réussie : charge le profil, le catalogue (et les corrigés si le pass est actif), puis ouvre l'application.
 async function sbEnterApp() {
   try {
+    // Le catalogue ne dépend pas du profil : on le demande en même temps (un aller-retour serveur de gagné).
+    const catalogue = sbLoadCatalogue();
+    catalogue.catch(() => {}); // si le profil échoue d'abord, pas d'erreur « non gérée »
     const me = await sbLoadMe();
     if (me.suspended && !me.isAdmin) {
       await sbSignOut();
@@ -526,9 +562,10 @@ async function sbEnterApp() {
       const e = new Error("suspendu"); e.handled = true; throw e;
     }
     currentUser = sbBuildUser(me);
-    await sbLoadCatalogue();
-    if (me.isAdmin || me.passUntil) await sbLoadSolutions();
-    if (me.isAdmin) await sbLoadAdminData();
+    await catalogue;
+    // Élève : les corrigés arrivent en arrière-plan. Admin : tout est chargé avant le tableau de bord, en parallèle.
+    if (me.isAdmin) await Promise.all([sbStartSolutions(), sbLoadAdminData()]);
+    else if (me.passUntil) sbStartSolutions();
   } catch (err) {
     if (err.authExpired) { showAuthAlert("Ta session a expiré. Reconnecte-toi."); err.handled = true; }
     throw err;
@@ -643,7 +680,18 @@ function sbCopyPayNumber(btn) {
   else fallback();
 }
 
+// Ouvre la connexion réseau vers Supabase dès l'arrivée sur la page (DNS + TLS faits avant le clic sur « Se connecter »).
+function sbWarmConnection() {
+  try {
+    if (!SB.url || document.getElementById("sb-preconnect")) return;
+    const l = document.createElement("link");
+    l.id = "sb-preconnect"; l.rel = "preconnect"; l.href = SB.url; l.crossOrigin = "anonymous";
+    document.head.appendChild(l);
+  } catch (e) { /* facultatif */ }
+}
+
 async function sbBoot() {
+  sbWarmConnection();
   sbApplyUi();
   document.addEventListener("click", e => {
     const a = e.target.closest && e.target.closest('a[href^="sb:"]');
