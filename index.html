@@ -10,7 +10,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" id="meta-theme-color" content="#022c22" />
   <!-- Thèmes (Émeraude, Océan, Nuit) : appliqués avant l'affichage, pour éviter tout clignotement -->
-  <script src="theme.js?v=45"></script>
+  <script src="theme.js?v=46"></script>
   <!-- v41 : si une session est gardée sur cet appareil, on n'affiche PAS la page de connexion pendant que le site la rouvre (écran d'attente à la place) : plus d'aller-retour visible à l'actualisation. -->
   <script>(function () { try { var s = JSON.parse(localStorage.getItem("monbac_sb_session") || "null"); if (s && s.access_token && s.refresh_token && s.user) document.documentElement.classList.add("sb-restoring"); } catch (e) { /* stockage bloqué : la page de connexion s'affiche normalement */ } })();</script>
   <title>MON BAC — Annales, Exercices, Devoirs, Cours & Corrigés du Baccalauréat (Mali)</title>
@@ -19,17 +19,17 @@
   <!-- Polices : chargées sans bloquer l'affichage (la page de connexion apparaît tout de suite avec les polices du téléphone, puis les polices MON BAC prennent le relais). -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap"></noscript>
-  <link rel="stylesheet" href="styles.css?v=45" />
+  <link rel="stylesheet" href="styles.css?v=46" />
   <link rel="icon" type="image/png" href="favicon.png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <!-- v44 : aperçu du lien quand on le partage (WhatsApp, Facebook, SMS…) : titre, description et image. Les adresses sont complètes (https://mon-bac.site/…) car les applications de partage ne lisent pas le site comme un navigateur. -->
-  <meta name="description" content="Annales, exercices, devoirs, cours et corrigés du Bac malien, par série. 1 semaine gratuite, puis 1 000 FCFA pour toute l'année." />
+  <meta name="description" content="Annales, exercices, devoirs, cours et corrigés du Bac malien, par série. Corrigés gratuits jusqu'au 31 décembre, puis 1 000 FCFA pour toute l'année." />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="MON BAC" />
   <meta property="og:locale" content="fr_FR" />
   <meta property="og:url" content="https://mon-bac.site/" />
   <meta property="og:title" content="MON BAC — Sujets du Bac malien" />
-  <meta property="og:description" content="Annales, exercices et corrigés par série. 1 semaine gratuite, puis 1 000 FCFA pour toute l'année." />
+  <meta property="og:description" content="Annales, exercices et corrigés par série. Corrigés gratuits jusqu'au 31 décembre, puis 1 000 FCFA pour toute l'année." />
   <meta property="og:image" content="https://mon-bac.site/og-image.jpg" />
   <meta property="og:image:type" content="image/jpeg" />
   <meta property="og:image:width" content="1200" />
@@ -37,7 +37,7 @@
   <meta property="og:image:alt" content="MON BAC — Sujets du Bac malien : annales, exercices et corrigés par série" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="MON BAC — Sujets du Bac malien" />
-  <meta name="twitter:description" content="Annales, exercices et corrigés par série. 1 semaine gratuite, puis 1 000 FCFA pour toute l'année." />
+  <meta name="twitter:description" content="Annales, exercices et corrigés par série. Corrigés gratuits jusqu'au 31 décembre, puis 1 000 FCFA pour toute l'année." />
   <meta name="twitter:image" content="https://mon-bac.site/og-image.jpg" />
 </head>
 <body>
@@ -71,6 +71,7 @@
 
   <!-- ==================== PORTAIL CONNEXION / INSCRIPTION OBLIGATOIRE ==================== -->
   <div id="auth-gate" class="auth-gate">
+    <div class="announce-bar" role="region" aria-label="Annonce" hidden><div class="announce-track"></div><button type="button" class="announce-close" aria-label="Fermer l'annonce" onclick="closeAnnonce()">×</button></div>
     <canvas id="auth-canvas"></canvas>
     <div class="auth-glow glow-emerald"></div>
     <div class="auth-glow glow-gold"></div>
@@ -88,9 +89,10 @@
         </h1>
         <p class="auth-hero-subtitle">
           Retrouve gratuitement les sujets du Bac malien et les exercices classés par série
-          (<strong>TSECO, TSE, TSEXP, TSS, TLL, TAL, STG, STI</strong>). Les corrigés sont ouverts
-          <strong>7 jours gratuits</strong> après ton inscription, puis avec le
-          <strong>Pass Annuel à 1 000 FCFA / an</strong>.
+          (<strong>TSECO, TSE, TSEXP, TSS, TLL, TAL, STG, STI</strong>). <span data-promo="on">Les corrigés sont
+          <strong>gratuits jusqu'au 31 décembre 2026</strong>, puis ouverts avec le
+          <strong>Pass Annuel à 1 000 FCFA / an</strong>.</span><span data-promo="off" hidden>Les corrigés sont ouverts avec le
+          <strong>Pass Annuel à 1 000 FCFA / an</strong>.</span>
         </p>
 
         <!-- Carte 3D flottante -->
@@ -304,7 +306,7 @@
           <strong>En bref</strong>
           <ul>
             <li>Créer un compte est gratuit et obligatoire pour consulter les sujets.</li>
-            <li>Les corrigés sont ouverts gratuitement pendant 7 jours après l'inscription, puis réservés au Pass Annuel : 1 000 FCFA pour 12 mois.</li>
+            <li><span data-promo="on">Les corrigés sont ouverts gratuitement pour tous jusqu'au 31 décembre 2026, puis réservés au Pass Annuel : 1 000 FCFA pour 12 mois.</span><span data-promo="off" hidden>Les corrigés sont réservés au Pass Annuel : 1 000 FCFA pour 12 mois.</span></li>
             <li>Nous ne vendons pas vos données personnelles.</li>
             <li>Les contenus sont protégés : pas de revente, pas de partage de compte.</li>
           </ul>
@@ -331,7 +333,7 @@
 
         <h4>Article 4 — Pass Annuel et paiement</h4>
         <ul>
-          <li>À l'inscription, le compte reçoit une semaine d'essai gratuite : les corrigés sont ouverts pendant 7 jours, une seule fois par compte. Ensuite, les corrigés se verrouillent jusqu'à l'activation du Pass Annuel. Le Pass Annuel payé commence à son activation : les jours restants de l'essai ne s'y ajoutent pas.</li>
+          <li><span data-promo="on">Jusqu'au 31 décembre 2026 (fin de journée, heure du Mali), les corrigés sont ouverts gratuitement pour tous les comptes. Ensuite, les corrigés se verrouillent jusqu'à l'activation du Pass Annuel.</span><span data-promo="off" hidden>Les corrigés sont réservés aux comptes qui ont un Pass Annuel actif.</span> Le Pass Annuel payé commence à son activation : les jours gratuits restants ne s'y ajoutent pas.</li>
           <li>Le Pass Annuel coûte 1 000 FCFA et reste valable 12 mois à partir de son activation, sur tous les appareils où vous êtes connecté à votre compte.</li>
           <li>Il donne accès aux corrigés et aux exercices corrigés disponibles sur MON BAC, y compris ceux ajoutés pendant les 12 mois.</li>
           <li>Le paiement se fait par Mobile Money (Orange Money, Wave) ou par carte, selon les moyens proposés dans l'application. Les frais éventuels de l'opérateur restent à votre charge.</li>
@@ -423,6 +425,7 @@
 
   <!-- ==================== APPLICATION PRINCIPALE ==================== -->
   <div id="app-shell" class="app-shell hidden">
+    <div class="announce-bar" role="region" aria-label="Annonce" hidden><div class="announce-track"></div><button type="button" class="announce-close" aria-label="Fermer l'annonce" onclick="closeAnnonce()">×</button></div>
     <!-- Barre de navigation -->
     <header class="topbar">
       <div class="topbar-inner">
@@ -1144,11 +1147,11 @@
           <div class="payment-methods-grid">
             <label class="pay-method selected">
               <input type="radio" name="pay_operator" value="Orange Money Mali" checked />
-              <img class="pay-logo" src="logos/orange-money.png?v=45" alt="" width="112" height="31" /><span>Orange Money</span>
+              <img class="pay-logo" src="logos/orange-money.png?v=46" alt="" width="112" height="31" /><span>Orange Money</span>
             </label>
             <label class="pay-method">
               <input type="radio" name="pay_operator" value="Wave Mali" />
-              <img class="pay-logo" src="logos/wave.png?v=45" alt="" width="36" height="36" /><span>Wave</span>
+              <img class="pay-logo" src="logos/wave.png?v=46" alt="" width="36" height="36" /><span>Wave</span>
             </label>
             <label class="pay-method">
               <input type="radio" name="pay_operator" value="Carte Bancaire" />
@@ -1187,9 +1190,9 @@
     </div>
   </div>
 
-  <script src="data.js?v=45"></script>
-  <script src="config.js?v=45"></script>
-  <script src="supabase.js?v=45"></script>
-  <script src="app.js?v=45"></script>
+  <script src="data.js?v=46"></script>
+  <script src="config.js?v=46"></script>
+  <script src="supabase.js?v=46"></script>
+  <script src="app.js?v=46"></script>
 </body>
 </html>

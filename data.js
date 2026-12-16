@@ -55,6 +55,14 @@ const MALI_LYCEES = [
 
 // Date du Baccalauréat (AAAA-MM-JJ) : quand elle est publiée, la renseigner ici pour activer le compte à rebours de « Mon parcours ». Vide = pas de compte à rebours.
 const BAC_DATE = "";
+// Promotion « corrigés gratuits pour tous » : fin le 31 décembre 2026 à minuit (UTC = heure du Mali). La base ferme les essais à la même date (migration 0010).
+// Après cette date, le site n'annonce plus la promotion (voir applyPromoCopy dans app.js).
+const PROMO_FIN = "2027-01-01T00:00:00Z";
+// Bandeau d'annonces défilantes (haut de la page de connexion et de l'espace élève). Une annonce disparaît toute seule à sa date « fin » (AAAA-MM-JJTHH:MM:SSZ ; vide = sans fin).
+// Pour changer ou ajouter une annonce, modifier cette liste ; pour tout retirer, mettre [].
+const ANNONCES = [
+  { texte: "🎁 Corrigés gratuits pour tous jusqu'au 31 décembre 2026 — ensuite, le Pass Annuel : 1 000 FCFA pour 12 mois.", fin: PROMO_FIN }
+];
 
 const INITIAL_ANNALES = []; // les sujets sont dans catalogue.js (PDF hébergés)
 

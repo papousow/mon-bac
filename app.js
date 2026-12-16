@@ -169,6 +169,8 @@ let timerRunning = false;
 
 // ==================== INITIALISATION ====================
 document.addEventListener("DOMContentLoaded", () => {
+  applyPromoCopy();
+  renderAnnonceBars();
   loadStorage();
   initAuthCanvas();
   initAuthTabs();
@@ -731,7 +733,53 @@ function declineTerms() {
   showAuthAlert("Vous devez accepter les conditions d'utilisation pour utiliser MON BAC.");
 }
 
-// Semaine gratuite : jours restants d'après la fin du Pass d'essai (l'accès, lui, est décidé par le serveur).
+// Promotion « corrigés gratuits » : jours restants d'après la fin du Pass d'essai (l'accès, lui, est décidé par le serveur).
+function promoActive() {
+  const end = typeof PROMO_FIN !== "undefined" ? Date.parse(PROMO_FIN) : NaN;
+  return !isNaN(end) && Date.now() < end;
+}
+// Les textes marqués data-promo="on" ne sont visibles que pendant la promotion, ceux marqués data-promo="off" ensuite.
+function applyPromoCopy() {
+  const on = promoActive();
+  document.querySelectorAll("[data-promo]").forEach(el => { el.hidden = (el.dataset.promo === "on") !== on; });
+}
+// Bandeau d'annonces défilantes : une annonce n'est montrée que jusqu'à sa date de fin (ANNONCES dans data.js).
+function activeAnnonces() {
+  const list = typeof ANNONCES !== "undefined" && Array.isArray(ANNONCES) ? ANNONCES : [];
+  const now = Date.now();
+  return list.filter(x => x && x.texte && (!x.fin || now < Date.parse(x.fin)));
+}
+function renderAnnonceBars() {
+  const items = activeAnnonces();
+  const key = items.map(x => x.texte).join("|");
+  let closed = false;
+  try { closed = sessionStorage.getItem("monbac_annonce_off") === key; } catch (e) { /* stockage bloqué : on montre l'annonce */ }
+  const show = items.length > 0 && !closed;
+  const group = items.map(x => `<span class="announce-item">${esc(x.texte)}</span>`).join("");
+  const chars = items.reduce((n, x) => n + x.texte.length, 0);
+  document.querySelectorAll(".announce-bar").forEach(bar => {
+    bar.hidden = !show;
+    const track = bar.querySelector(".announce-track");
+    if (!track) return;
+    if (show) {
+      track.innerHTML = `<span class="announce-group">${group}</span><span class="announce-group" aria-hidden="true">${group}</span>`;
+      track.style.setProperty("--announce-dur", Math.max(16, Math.round(chars * 0.24)) + "s");
+    } else {
+      track.innerHTML = "";
+    }
+  });
+  const gate = document.getElementById("auth-gate");
+  if (gate) gate.classList.toggle("has-announce", show);
+}
+function closeAnnonce() {
+  try { sessionStorage.setItem("monbac_annonce_off", activeAnnonces().map(x => x.texte).join("|")); } catch (e) { /* stockage bloqué */ }
+  renderAnnonceBars();
+}
+// La fin d'un Pass d'essai tombe à 00:00 le 1er janvier : on affiche la veille (le 31 décembre).
+function trialLastDay(u) {
+  const end = u && u.passUntil ? new Date(u.passUntil) : null;
+  return end && !isNaN(end) ? new Date(end.getTime() - 1000) : null;
+}
 function trialDaysLeft(u) {
   const end = u && u.passUntil ? new Date(u.passUntil) : null;
   if (!end || isNaN(end)) return null;
@@ -739,7 +787,7 @@ function trialDaysLeft(u) {
 }
 function trialBadgeText(u) {
   const d = trialDaysLeft(u);
-  return d === null ? "🎁 Essai gratuit" : `🎁 Essai gratuit : ${d} jour${d > 1 ? "s" : ""}`;
+  return d === null ? "🎁 Corrigés gratuits" : `🎁 Gratuit : ${d} jour${d > 1 ? "s" : ""}`;
 }
 
 function updateTopbarUI() {
@@ -759,7 +807,7 @@ function updateTopbarUI() {
     activeBadge.textContent = "🛡️ Mode Admin Total";
     activeBadge.classList.remove("hidden");
   } else if (currentUser.hasPass && currentUser.passTrial) {
-    // Semaine gratuite : le bouton du Pass reste visible pour payer quand on veut.
+    // Corrigés gratuits (promotion) : le bouton du Pass reste visible pour payer quand on veut.
     upgradeBtn.classList.remove("hidden");
     activeBadge.textContent = trialBadgeText(currentUser);
     activeBadge.classList.remove("hidden");
@@ -1678,7 +1726,7 @@ function renderSolutionInto(pane, it, alive) {
     pane.innerHTML = `
       <div class="locked-solution-box">
         <div style="font-size:2.4rem;">🔒</div>
-        <h4>${currentUser && currentUser.trialEnded ? "Ta semaine gratuite est terminée" : "Corrigé réservé aux membres Pass Annuel"}</h4>
+        <h4>${currentUser && currentUser.trialEnded ? "La période gratuite est terminée" : "Corrigé réservé aux membres Pass Annuel"}</h4>
         <p style="max-width:520px;margin:0 auto 1.2rem;color:var(--slate-700);">
           Débloque tous les corrigés disponibles sur MON BAC, y compris ceux qui seront ajoutés, pendant 1 an pour seulement <strong>1 000 FCFA</strong>.
         </p>
@@ -2310,7 +2358,7 @@ function viewStudentDetail(id) {
       <p><strong>Lycée :</strong> ${esc(s.school || "Non renseigné")}</p>
       <p><strong>Date d'inscription :</strong> ${esc(s.registeredAt)}</p>
       ${(() => { const p = presenceOf(s); if (!p) return ""; const when = s.lastSeen ? new Date(s.lastSeen).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : ""; return `<p><strong>Dernière visite :</strong> ${p.online ? "● En ligne maintenant" : p.text}${when && !p.online ? " (" + when + ")" : ""}</p>`; })()}
-      <p><strong>Abonnement Pass Annuel :</strong> ${s.hasPass ? "✅ Actif (1 000 FCFA / an)" : (s.onTrial ? "🎁 Semaine gratuite en cours" : "❌ Compte Gratuit")}</p>
+      <p><strong>Abonnement Pass Annuel :</strong> ${s.hasPass ? "✅ Actif (1 000 FCFA / an)" : (s.onTrial ? "🎁 Corrigés gratuits en cours (promotion)" : "❌ Compte Gratuit")}</p>
       <p><strong>Opérateur :</strong> ${esc(s.operator || "-")}</p>
       <p><strong>État du compte :</strong> ${esc(s.status)}</p>
     </div>
@@ -2795,9 +2843,9 @@ function mpPassHtml() {
   if (!u || u.isAdmin) return "";
   if (u.hasPass && u.passTrial) {
     const d = trialDaysLeft(u);
-    const end = new Date(u.passUntil);
-    const when = d === null || isNaN(end) ? "" : ` Il te reste ${d} jour${d > 1 ? "s" : ""} (jusqu'au ${mpFrDate(end)}).`;
-    return `<div class="mp-card mp-pass on"><strong>🎁 Semaine gratuite : corrigés ouverts</strong><p>Tous les corrigés sont débloqués.${esc(when)} Ensuite, ils se verrouillent : le Pass Annuel coûte 1 000 FCFA pour 12 mois.</p>
+    const last = trialLastDay(u);
+    const when = d === null || !last ? "" : ` Il te reste ${d} jour${d > 1 ? "s" : ""} (jusqu'au ${mpFrDate(last)}).`;
+    return `<div class="mp-card mp-pass on"><strong>🎁 Corrigés gratuits : ouverts pour tous</strong><p>Tous les corrigés sont débloqués.${esc(when)} Ensuite, ils se verrouillent : le Pass Annuel coûte 1 000 FCFA pour 12 mois.</p>
     <button type="button" class="btn-gold-sm" onclick="openModal('payment-modal')"><svg class="ico" aria-hidden="true"><use href="#i-crown"/></svg>Prendre le Pass</button></div>`;
   }
   if (u.hasPass) {
@@ -2813,7 +2861,7 @@ function mpPassHtml() {
     return `<div class="mp-card mp-pass"><strong>⏳ Demande de Pass en cours</strong><p>Ton paiement est en cours de vérification. Tu seras prévenu dans ta messagerie dès que le Pass est activé.</p></div>`;
   }
   if (u.trialEnded) {
-    return `<div class="mp-card mp-pass"><strong>⌛ Ta semaine gratuite est terminée</strong><p>Les corrigés sont verrouillés. Le Pass Annuel (1 000 FCFA pour 12 mois) les rouvre tous, sujets et exercices.</p>
+    return `<div class="mp-card mp-pass"><strong>⌛ La période gratuite est terminée</strong><p>Les corrigés sont verrouillés. Le Pass Annuel (1 000 FCFA pour 12 mois) les rouvre tous, sujets et exercices.</p>
     <button type="button" class="btn-gold-sm" onclick="openModal('payment-modal')"><svg class="ico" aria-hidden="true"><use href="#i-crown"/></svg>Prendre le Pass</button></div>`;
   }
   return `<div class="mp-card mp-pass"><strong>🔒 Corrigés verrouillés</strong><p>Le Pass Annuel (1 000 FCFA) débloque tous les corrigés des sujets et des exercices.</p>
