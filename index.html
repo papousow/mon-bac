@@ -10,7 +10,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" id="meta-theme-color" content="#022c22" />
   <!-- Thèmes (Émeraude, Océan, Nuit) : appliqués avant l'affichage, pour éviter tout clignotement -->
-  <script src="theme.js?v=41"></script>
+  <script src="theme.js?v=42"></script>
   <!-- v41 : si une session est gardée sur cet appareil, on n'affiche PAS la page de connexion pendant que le site la rouvre (écran d'attente à la place) : plus d'aller-retour visible à l'actualisation. -->
   <script>(function () { try { var s = JSON.parse(localStorage.getItem("monbac_sb_session") || "null"); if (s && s.access_token && s.refresh_token && s.user) document.documentElement.classList.add("sb-restoring"); } catch (e) { /* stockage bloqué : la page de connexion s'affiche normalement */ } })();</script>
   <title>MON BAC — Annales, Exercices, Devoirs, Cours & Corrigés du Baccalauréat (Mali)</title>
@@ -19,7 +19,7 @@
   <!-- Polices : chargées sans bloquer l'affichage (la page de connexion apparaît tout de suite avec les polices du téléphone, puis les polices MON BAC prennent le relais). -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap"></noscript>
-  <link rel="stylesheet" href="styles.css?v=41" />
+  <link rel="stylesheet" href="styles.css?v=42" />
   <link rel="icon" href="data:,">
 </head>
 <body>
@@ -149,9 +149,8 @@
               <input type="text" id="reg-firstname" placeholder="Ex : Aminata" required autocomplete="off" />
             </div>
           </div>
-          <div class="form-row">
-            <div class="form-group">
-              <label>Série du Bac</label>
+          <div class="form-group">
+              <label for="reg-serie">Série du Bac</label>
               <select id="reg-serie" required>
                 <option value="TSECO">TSECO (Économie)</option>
                 <option value="TSE">TSE (Sciences Exactes)</option>
@@ -163,12 +162,18 @@
                 <option value="STI">STI (Techniques industrielles)</option>
                 <option value="BAC-PRO">BAC-PRO (Bac professionnel)</option>
               </select>
-            </div>
-            <div class="form-group">
-              <label>Ville / Lycée</label>
-              <input type="text" id="reg-city" placeholder="Ex : Bamako" required autocomplete="off" />
-            </div>
           </div>
+          <div class="form-group">
+            <label for="reg-city">Ville</label>
+            <input type="text" id="reg-city" list="dl-villes" placeholder="Ex : Bamako" required autocomplete="off" autocapitalize="words" maxlength="80" />
+          </div>
+          <div class="form-group">
+            <label for="reg-school">Lycée</label>
+            <input type="text" id="reg-school" list="dl-lycees" placeholder="Ex : Lycée Askia Mohamed" required autocomplete="off" autocapitalize="words" maxlength="120" />
+            <p class="field-hint" id="reg-school-hint">Choisis dans la liste ou écris le nom de ton lycée. Candidat libre ? Écris « Candidat libre ».</p>
+          </div>
+          <datalist id="dl-villes"></datalist>
+          <datalist id="dl-lycees"></datalist>
           <div class="form-group">
             <label>Adresse e-mail ou Téléphone (+223)</label>
             <input type="text" id="reg-email" placeholder="aminata@exemple.ml ou 70000000" required autocomplete="off" autocapitalize="none" />
@@ -212,7 +217,7 @@
             <input type="text" id="reset-email" placeholder="Votre e-mail ou identifiant" required autocomplete="off" autocapitalize="none" />
           </div>
           <div class="form-group reset-local-only">
-            <label>Ville / Lycée donné à l'inscription</label>
+            <label>Ville donnée à l'inscription</label>
             <input type="text" id="reset-city" placeholder="Ex : Bamako" required autocomplete="off" />
           </div>
           <div class="form-group reset-local-only">
@@ -293,7 +298,7 @@
         <h4>Article 2 — Compte</h4>
         <ul>
           <li>L'inscription est gratuite et obligatoire pour accéder aux sujets.</li>
-          <li>Les informations données (nom, série, ville, e-mail ou téléphone) doivent être exactes et à jour.</li>
+          <li>Les informations données (nom, série, ville, lycée, e-mail ou téléphone) doivent être exactes et à jour.</li>
           <li>Le compte est personnel : un compte par élève, sans prêt ni partage. Vous êtes responsable de votre mot de passe et de tout ce qui est fait avec votre compte.</li>
           <li>Un élève mineur utilise MON BAC avec l'accord de ses parents ou de son tuteur, en particulier pour tout paiement.</li>
         </ul>
@@ -333,7 +338,7 @@
 
         <h4>Article 8 — Données personnelles</h4>
         <ul>
-          <li><strong>Données collectées :</strong> nom, série, ville, e-mail ou téléphone, mot de passe, favoris et sujets révisés, informations de paiement (opérateur, numéro Mobile Money, référence de transaction), date d'acceptation des conditions.</li>
+          <li><strong>Données collectées :</strong> nom, série, ville, lycée, e-mail ou téléphone, mot de passe, favoris et sujets révisés, informations de paiement (opérateur, numéro Mobile Money, référence de transaction), date d'acceptation des conditions.</li>
           <li><strong>Pourquoi :</strong> créer et gérer votre compte, donner accès aux contenus, traiter les paiements, répondre à vos demandes, et améliorer le site.</li>
           <li><strong>Partage :</strong> nous ne vendons pas vos données et n'affichons pas de publicité ciblée. Elles ne sont communiquées qu'à l'opérateur de paiement pour traiter votre paiement, à notre hébergeur, ou aux autorités lorsque la loi l'exige.</li>
           <li><strong>Durée :</strong> tant que votre compte est actif, puis pendant la durée de conservation exigée par la loi pour les paiements.</li>
@@ -842,7 +847,7 @@
         <p id="admin-students-count" style="font-weight:700;margin:0 0 0.5rem;"></p>
         <p class="admin-note admin-note-info">ℹ️ Pour l'instant, MON BAC enregistre chaque compte sur le téléphone où l'élève s'inscrit : cette liste montre les comptes créés sur cet appareil. Pour voir tous les inscrits, de tous les téléphones, il faut le serveur (projet PHP sur ton hébergement).</p>
         <div class="table-toolbar">
-          <input type="text" id="admin-search-student" placeholder="Rechercher un élève par nom, e-mail, ville..." oninput="renderAdminStudents()" />
+          <input type="text" id="admin-search-student" placeholder="Rechercher un élève par nom, e-mail, ville, lycée..." oninput="renderAdminStudents()" />
           <select id="admin-filter-serie" onchange="renderAdminStudents()">
             <option value="ALL">Toutes les séries</option>
             <option value="TSECO">TSECO</option>
@@ -1120,11 +1125,11 @@
           <div class="payment-methods-grid">
             <label class="pay-method selected">
               <input type="radio" name="pay_operator" value="Orange Money Mali" checked />
-              <img class="pay-logo" src="logos/orange-money.png?v=41" alt="" width="112" height="31" /><span>Orange Money</span>
+              <img class="pay-logo" src="logos/orange-money.png?v=42" alt="" width="112" height="31" /><span>Orange Money</span>
             </label>
             <label class="pay-method">
               <input type="radio" name="pay_operator" value="Wave Mali" />
-              <img class="pay-logo" src="logos/wave.png?v=41" alt="" width="36" height="36" /><span>Wave</span>
+              <img class="pay-logo" src="logos/wave.png?v=42" alt="" width="36" height="36" /><span>Wave</span>
             </label>
             <label class="pay-method">
               <input type="radio" name="pay_operator" value="Carte Bancaire" />
@@ -1163,9 +1168,9 @@
     </div>
   </div>
 
-  <script src="data.js?v=41"></script>
-  <script src="config.js?v=41"></script>
-  <script src="supabase.js?v=41"></script>
-  <script src="app.js?v=41"></script>
+  <script src="data.js?v=42"></script>
+  <script src="config.js?v=42"></script>
+  <script src="supabase.js?v=42"></script>
+  <script src="app.js?v=42"></script>
 </body>
 </html>

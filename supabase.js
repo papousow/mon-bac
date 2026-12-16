@@ -272,7 +272,7 @@ async function sbOnRegister(v) {
   try {
     const data = await sbWithCaptcha(meta => sbRaw("/auth/v1/signup", {
       method: "POST",
-      body: { email: v.email, password: v.password, data: { full_name: v.name, first_name: v.firstName, last_name: v.lastName, serie: v.serie, city: v.city, terms_version: TERMS_VERSION }, ...(meta ? { gotrue_meta_security: meta } : {}) }
+      body: { email: v.email, password: v.password, data: { full_name: v.name, first_name: v.firstName, last_name: v.lastName, serie: v.serie, city: v.city, school: v.school, terms_version: TERMS_VERSION }, ...(meta ? { gotrue_meta_security: meta } : {}) }
     }));
     const user = data && (data.user || (data.id ? data : null));
     if (user && Array.isArray(user.identities) && user.identities.length === 0) {
@@ -412,6 +412,7 @@ function sbBuildUser(me) {
     email: u.email,
     serie: me.isAdmin ? "ADMIN" : (p.serie || ""),
     city: p.city || "",
+    school: p.school || "",
     hasPass: !!(me.isAdmin || me.passUntil),
     passUntil: me.passUntil || "",
     passTrial: !!me.passTrial,
@@ -526,7 +527,7 @@ async function sbLoadAdminData() {
     const ap = activePass.get(p.id);
     const lp = lastPay.get(p.id);
     return {
-      id: p.id, name: p.full_name || p.email || "—", email: p.email || "", serie: p.serie || "—", city: p.city || "",
+      id: p.id, name: p.full_name || p.email || "—", email: p.email || "", serie: p.serie || "—", city: p.city || "", school: p.school || "",
       registeredAt: String(p.created_at || "").slice(0, 10),
       hasPass: !!ap,
       onTrial: !ap && trialUsers.has(p.id),
@@ -1109,7 +1110,7 @@ function sbRenderAdminTodo() {
     return `<article class="todo-card">
       <div class="todo-top"><strong>${esc(t.studentName)}</strong><span class="todo-ago">${esc(sbAgo(t.createdAt))}</span></div>
       <div class="todo-meta">
-        ${st.serie ? `<span class="tag-serie">${esc(st.serie)}</span> • ${esc(st.city || "Mali")}<br>` : ""}
+        ${st.serie ? `<span class="tag-serie">${esc(st.serie)}</span> • ${esc(st.city || "Mali")}${st.school ? " • " + esc(st.school) : ""}<br>` : ""}
         Moyen : <strong>${esc(t.operator)}</strong> • Numéro payeur : ${tel ? `<a href="tel:${esc(tel)}">${esc(t.payerPhone)}</a>` : "—"}<br>
         Montant : <strong>${Number(t.amount).toLocaleString("fr-FR")} FCFA</strong> • Réf. ${esc(t.ref)} • ${esc(t.date)}
       </div>

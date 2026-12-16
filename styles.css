@@ -2570,3 +2570,11 @@ html.sb-restoring .boot-splash {
 .boot-text { font-size: 0.95rem; font-weight: 600; opacity: 0.85; }
 @keyframes boot-turn { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .boot-spin { animation-duration: 2.4s; } }
+
+/* v42 : indication sous une case du formulaire d'inscription */
+.field-hint {
+  font-size: 0.78rem;
+  color: var(--slate-600);
+  margin: 0.3rem 0 0;
+  line-height: 1.35;
+}

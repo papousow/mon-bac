@@ -172,6 +172,7 @@ document.addEventListener("DOMContentLoaded", () => {
   loadStorage();
   initAuthCanvas();
   initAuthTabs();
+  initPlaceSuggestions();
   initPaymentMethodStyling();
   initDrawer();
 
@@ -384,6 +385,31 @@ function normText(v) {
   return String(v == null ? "" : v).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 }
 
+
+// Suggestions « Ville » et « Lycée » du formulaire d'inscription (listes de data.js). Ce ne sont que des propositions : l'élève peut écrire autre chose.
+function initPlaceSuggestions() {
+  const city = document.getElementById("reg-city");
+  const school = document.getElementById("reg-school");
+  const dlV = document.getElementById("dl-villes");
+  const dlL = document.getElementById("dl-lycees");
+  if (!city || !school || !dlV || !dlL || typeof MALI_VILLES === "undefined") return;
+  const fr = (a, b) => a.localeCompare(b, "fr");
+  const villes = MALI_VILLES.slice().sort((a, b) => (a === "Bamako" ? -1 : b === "Bamako" ? 1 : fr(a, b)));
+  villes.forEach(v => { const o = document.createElement("option"); o.value = v; dlV.appendChild(o); });
+  const fill = () => {
+    const c = normText(city.value);
+    const known = MALI_LYCEES.filter(l => normText(l.v) === c);
+    // Ville connue : ses lycées. Ville vide : tous. Autre ville : aucune proposition (l'élève écrit le nom).
+    const list = c ? known : MALI_LYCEES;
+    dlL.innerHTML = "";
+    const opts = ["Candidat libre"].concat(list.map(l => l.n).sort(fr));
+    opts.forEach(n => { const o = document.createElement("option"); o.value = n; dlL.appendChild(o); });
+  };
+  city.addEventListener("input", fill);
+  city.addEventListener("change", fill);
+  fill();
+}
+
 function initAuthTabs() {
   const formReg = document.getElementById("form-register");
   const formLog = document.getElementById("form-login");
@@ -412,11 +438,14 @@ function initAuthTabs() {
     if (!lastName || !firstName) { showAuthAlert("Écris ton nom et ton prénom, chacun dans sa case."); return; }
     const name = firstName + " " + lastName;
     const serie = document.getElementById("reg-serie").value;
-    const city = document.getElementById("reg-city").value.trim();
+    const city = document.getElementById("reg-city").value.trim().replace(/\s+/g, " ");
+    const school = document.getElementById("reg-school").value.trim().replace(/\s+/g, " ");
     const email = document.getElementById("reg-email").value.trim().toLowerCase();
     const password = document.getElementById("reg-password").value;
+    if (!city) { showAuthAlert("Écris ta ville."); return; }
+    if (!school) { showAuthAlert("Écris le nom de ton lycée (ou « Candidat libre »)."); return; }
 
-    if (SB.on) { await sbOnRegister({ name, firstName, lastName, serie, city, email, password }); return; }
+    if (SB.on) { await sbOnRegister({ name, firstName, lastName, serie, city, school, email, password }); return; }
 
     if (await isAdminId(email)) {
       showAuthAlert("Cet identifiant est réservé à l'administration.");
@@ -441,6 +470,7 @@ function initAuthTabs() {
       password,
       serie,
       city,
+      school,
       registeredAt: new Date().toISOString().slice(0, 10),
       hasPass: false,
       operator: "-",
@@ -2177,7 +2207,7 @@ function renderAdminStudents() {
   const passFilter = document.getElementById("admin-filter-pass").value;
 
   const list = allStudents.filter(s => {
-    const matchQ = String(s.name || "").toLowerCase().includes(q) || String(s.email || "").toLowerCase().includes(q) || (s.city || "").toLowerCase().includes(q);
+    const matchQ = String(s.name || "").toLowerCase().includes(q) || String(s.email || "").toLowerCase().includes(q) || (s.city || "").toLowerCase().includes(q) || (s.school || "").toLowerCase().includes(q);
     const matchSerie = serie === "ALL" || s.serie === serie;
     const matchPass = passFilter === "ALL" || (passFilter === "PAID" ? s.hasPass : !s.hasPass);
     return matchQ && matchSerie && matchPass;
@@ -2200,7 +2230,7 @@ function renderAdminStudents() {
   tbody.innerHTML = list.map(s => `
     <tr>
       <td data-label="Candidat"><strong>${esc(s.name)}</strong></td>
-      <td data-label="Série et ville"><span><span class="tag-serie">${esc(s.serie)}</span> • ${esc(s.city || "Mali")}</span></td>
+      <td data-label="Série, ville et lycée"><span><span class="tag-serie">${esc(s.serie)}</span> • ${esc(s.city || "Mali")}</span>${s.school ? `<br><small>${esc(s.school)}</small>` : ""}</td>
       <td data-label="Contact" class="cell-wrap">${esc(s.email)}</td>
       <td data-label="Inscription">${esc(s.registeredAt)}</td>
       <td data-label="Statut du Pass">
@@ -2233,7 +2263,8 @@ function viewStudentDetail(id) {
       <p><strong>Nom complet :</strong> ${esc(s.name)}</p>
       <p><strong>Identifiant / E-mail :</strong> ${esc(s.email)}</p>
       <p><strong>Série du Bac :</strong> ${esc(s.serie)}</p>
-      <p><strong>Ville / Centre :</strong> ${esc(s.city || "Non renseignée")}</p>
+      <p><strong>Ville :</strong> ${esc(s.city || "Non renseignée")}</p>
+      <p><strong>Lycée :</strong> ${esc(s.school || "Non renseigné")}</p>
       <p><strong>Date d'inscription :</strong> ${esc(s.registeredAt)}</p>
       <p><strong>Abonnement Pass Annuel :</strong> ${s.hasPass ? "✅ Actif (1 000 FCFA / an)" : (s.onTrial ? "🎁 Semaine gratuite en cours" : "❌ Compte Gratuit")}</p>
       <p><strong>Opérateur :</strong> ${esc(s.operator || "-")}</p>
@@ -2509,8 +2540,8 @@ function exportStudentsCSV() {
     if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
     return '"' + s.replace(/"/g, '""') + '"';
   };
-  const headers = ["Nom", "Email", "Serie", "Ville", "Inscription", "Pass_Annuel_1000F", "Operateur", "Statut"];
-  const rows = allStudents.map(s => [s.name, s.email, s.serie, s.city || "", s.registeredAt, s.hasPass ? "OUI" : "NON", s.operator || "", s.status].map(cell).join(","));
+  const headers = ["Nom", "Email", "Serie", "Ville", "Lycee", "Inscription", "Pass_Annuel_1000F", "Operateur", "Statut"];
+  const rows = allStudents.map(s => [s.name, s.email, s.serie, s.city || "", s.school || "", s.registeredAt, s.hasPass ? "OUI" : "NON", s.operator || "", s.status].map(cell).join(","));
   const csv = "\uFEFF" + [headers.map(cell).join(","), ...rows].join("\r\n");
   const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
   const link = document.createElement("a");

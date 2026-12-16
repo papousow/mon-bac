@@ -1,8 +1,55 @@
 // ==================== CONDITIONS D'UTILISATION ====================
 // Changer TERMS_VERSION quand le texte des conditions (index.html, #terms-modal) change : tous les comptes devront les accepter à nouveau.
-const TERMS_VERSION = "2026-12-05";
+const TERMS_VERSION = "2026-12-16";
 // Coordonnées affichées à l'article 13 des conditions. Renseigner l'une ou l'autre (laisser vide pour ne rien afficher).
 const CONTACT = { whatsapp: "+223 78 33 96 89", whatsappDigits: "22378339689", payNumber: "+223 78 33 96 89", email: "businessshopfy78@gmail.com" };
+
+// ==================== SUGGESTIONS « VILLE » ET « LYCÉE » (inscription) ====================
+// Ce ne sont que des suggestions : l'élève peut toujours écrire autre chose. Rien n'est inventé :
+//  - villes : régions du Mali et chefs-lieux de cercle (Wikipédia « Cercles of Mali » / « Regions of Mali »), plus Sévaré, Markala, Fana, Kalabancoro et Ouélessébougou (cartes du Mali) ;
+//  - lycées : annuaire maliatlas.com (rubrique « Lycées et collèges »), Wikipédia, expat.com et OpenStreetMap, uniquement ceux dont la ville est indiquée.
+// Liste NON exhaustive : à compléter ici quand l'administration confirme un nom (v = ville du lycée).
+const MALI_VILLES = [
+  "Bamako", "Abéïbara", "Ansongo", "Bafoulabé", "Banamba", "Bandiagara", "Bankass", "Barouéli", "Bla", "Bougouni", "Bourem",
+  "Diéma", "Diré", "Djenné", "Dioïla", "Douentza", "Fana", "Gao", "Goundam", "Gourma-Rharous", "Kadiolo", "Kalabancoro",
+  "Kangaba", "Kati", "Kayes", "Kéniéba", "Kidal", "Kita", "Kolokani", "Kolondiéba", "Koro", "Koulikoro", "Koutiala",
+  "Macina", "Markala", "Ménaka", "Mopti", "Nara", "Niafunké", "Niono", "Nioro du Sahel", "Ouélessébougou", "San",
+  "Ségou", "Sévaré", "Sikasso", "Taoudénit", "Tessalit", "Tin-Essako", "Tombouctou", "Tominian", "Ténenkou",
+  "Yanfolila", "Yélimané", "Yorosso", "Youwarou"
+];
+const MALI_LYCEES = [
+  { n: "Lycée Askia Mohamed", v: "Bamako" },
+  { n: "Lycée Technique de Bamako", v: "Bamako" },
+  { n: "Lycée Français Liberté", v: "Bamako" },
+  { n: "Lycée Sankoré", v: "Bamako" },
+  { n: "Lycée Aminata Ba", v: "Bamako" },
+  { n: "Lycée Birgo", v: "Bamako" },
+  { n: "Lycée Biya", v: "Bamako" },
+  { n: "Lycée Bouillagui Fadiga", v: "Bamako" },
+  { n: "Lycée Centre Culturel Islamique", v: "Bamako" },
+  { n: "Lycée Chaîne Grise Mgr de Montclos", v: "Bamako" },
+  { n: "Lycée Cheick Anta Diop", v: "Bamako" },
+  { n: "Lycée Classique Moderne", v: "Bamako" },
+  { n: "Lycée Complexe pour l'Amitié, la Solidarité et l'Excellence", v: "Bamako" },
+  { n: "Lycée de Badalabougou", v: "Bamako" },
+  { n: "Lycée de l'École de la Vie", v: "Bamako" },
+  { n: "Lycée Dramane Diallo", v: "Bamako" },
+  { n: "Lycée du Progrès", v: "Bamako" },
+  { n: "Lycée d'Excellence", v: "Bamako" },
+  { n: "Lycée Filly Dabo Sissoko", v: "Bamako" },
+  { n: "Lycée Frahan Marie Thérèse", v: "Bamako" },
+  { n: "Lycée Gandiamory Keita", v: "Bamako" },
+  { n: "Lycée Ibrahima Ly", v: "Bamako" },
+  { n: "Lycée Kankou Moussa", v: "Bamako" },
+  { n: "Lycée Kounary", v: "Bamako" },
+  { n: "Lycée La Fontaine du Savoir", v: "Bamako" },
+  { n: "Lycée La Lanterne", v: "Bamako" },
+  { n: "Lycée Lahadou Idrissa Touré", v: "Bamako" },
+  { n: "Lycée Lassana Sylla", v: "Bamako" },
+  { n: "Lycée Ba Marietou Diabaté", v: "Kati" },
+  { n: "Lycée Dougoukolo Konaré", v: "Kayes" },
+  { n: "Lycée Cabral", v: "Ségou" }
+];
 
 // ==================== DONNÉES PÉDAGOGIQUES & BASE INITIALE MON BAC ====================
 
