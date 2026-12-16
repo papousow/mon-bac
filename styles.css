@@ -1665,6 +1665,40 @@ input:focus, select:focus, textarea:focus {
   }
 }
 
+.custom-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.custom-tag {
+  align-self: flex-start;
+  background: var(--slate-100);
+  border: 1px solid var(--slate-200);
+  border-radius: 999px;
+  padding: 0.15rem 0.65rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.custom-warn {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #b45309;
+}
+.custom-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+@media (max-width: 600px) {
+  .custom-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}
+
 .form-row.file-row {
   grid-template-columns: 1fr;
 }

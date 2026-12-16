@@ -2413,7 +2413,30 @@ document.getElementById("admin-add-content-form")?.addEventListener("submit", as
   alert("Le sujet a été publié sur MON BAC !");
 });
 
-// Liste des sujets ajoutés par l'admin, avec suppression (le sujet et ses fichiers).
+// Liste des sujets ajoutés par l'admin : rubrique où le sujet se range, date d'ajout, fichiers, et suppression.
+const RUBRIQUE_DE = { bac: "Annales du Bac", blanc: "Annales du Bac", composition: "Annales du Bac", exercices: "Exercices", recueil: "Exercices", photo: "Sujets en photo", devoir: "Devoirs", cours: "Cours", trimestre: "Trimestre" };
+function customRubrique(i) {
+  const base = RUBRIQUE_DE[kindOf(i)] || "Exercices";
+  return i.term && TERM_LABEL[i.term] ? `${base} (${TERM_LABEL[i.term]})` : base;
+}
+// L'identifiant « custom-<heure en millisecondes> » donne le moment de l'ajout.
+function customAddedAt(id) {
+  const t = Number(String(id).replace(/^custom-/, ""));
+  if (!(t > 1.5e12 && t < 4e12)) return "";
+  const d = new Date(t);
+  return d.toLocaleDateString("fr-FR") + " à " + d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+}
+// Ce que contient un sujet ajouté : fichiers (avec leurs noms) et textes écrits, pour le sujet et pour le corrigé.
+function customContent(i) {
+  const part = (metas, written, writtenLabel) => {
+    const bits = [];
+    const n = (metas || []).length;
+    if (n) bits.push(`${n} fichier${n > 1 ? "s" : ""} (${metas.map(m => esc(m.name)).join(", ")})`);
+    if (written) bits.push(writtenLabel);
+    return bits.join(" + ") || "aucun";
+  };
+  return { sujet: part(i.files, i.statement, "énoncé écrit"), corrige: part(i.filesSolution, i.solution, "corrigé écrit") };
+}
 function renderAdminCustomList() {
   const box = document.getElementById("admin-custom-list");
   if (!box) return;
@@ -2422,11 +2445,28 @@ function renderAdminCustomList() {
     box.innerHTML = `<p class="link-note">Aucun sujet ajouté par l'administration pour le moment.</p>`;
     return;
   }
+  const same = (a, b) => a.id !== b.id && a.serie === b.serie && a.subject === b.subject && String(a.year) === String(b.year) && kindOf(a) === kindOf(b);
   box.innerHTML = `<h3>Sujets ajoutés par l'administration (${mine.length})</h3>` + mine.map(i => {
-    const n = (i.files ? i.files.length : 0) + (i.filesSolution ? i.filesSolution.length : 0);
+    const c = customContent(i);
+    const added = customAddedAt(i.id);
+    const dup = mine.some(o => same(i, o));
+    const hasSujet = (i.files && i.files.length) || i.statement;
+    const hasCorrige = (i.filesSolution && i.filesSolution.length) || i.solution;
     return `<div class="custom-row">
-      <div><strong>${esc(i.title)}</strong><br><span class="link-note">${esc(i.serie)} • ${esc(i.subject)} • ${esc(i.year)}${n ? ` • ${n} fichier(s)` : ""}</span></div>
-      <button type="button" class="btn-outline-sm" data-id="${esc(i.id)}" onclick="deleteCustomItem(this.dataset.id)">🗑 Supprimer</button>
+      <div class="custom-info">
+        <strong>${esc(i.title)}</strong>
+        <span class="custom-tag">📍 Rubrique : ${esc(customRubrique(i))}</span>
+        <span class="link-note">${esc(i.serie)} • ${esc(i.subject)}${i.year ? ` • ${esc(i.year)}` : ""}</span>
+        ${added ? `<span class="link-note">Ajouté le ${esc(added)}</span>` : ""}
+        <span class="link-note"><b>Sujet :</b> ${c.sujet}</span>
+        <span class="link-note"><b>Corrigé :</b> ${c.corrige}</span>
+        ${dup ? `<span class="custom-warn">⚠ Doublon possible : un autre sujet a la même rubrique, la même série, la même matière et la même année.</span>` : ""}
+      </div>
+      <div class="custom-actions">
+        ${hasSujet ? `<button type="button" class="btn-outline-sm" data-id="${esc(i.id)}" onclick="openViewer(this.dataset.id, 'statement')">👁 Voir le sujet</button>` : ""}
+        ${hasCorrige ? `<button type="button" class="btn-outline-sm" data-id="${esc(i.id)}" onclick="openViewer(this.dataset.id, 'solution')">👁 Voir le corrigé</button>` : ""}
+        <button type="button" class="btn-outline-sm" data-id="${esc(i.id)}" onclick="deleteCustomItem(this.dataset.id)">🗑 Supprimer</button>
+      </div>
     </div>`;
   }).join("");
 }
@@ -2434,7 +2474,10 @@ function renderAdminCustomList() {
 async function deleteCustomItem(id) {
   const item = [...allAnnales, ...allExercises].find(i => i.id === id);
   if (!item) return;
-  if (!confirm(`Supprimer « ${item.title} » et ses fichiers ?`)) return;
+  const c = customContent(item);
+  const strip = t => t.replace(/&amp;|&lt;|&gt;|&quot;|&#39;/g, m => ({ "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" }[m]));
+  const added = customAddedAt(item.id);
+  if (!confirm(`Supprimer « ${item.title} » ?\n\nRubrique : ${customRubrique(item)}\n${item.serie} • ${item.subject}${item.year ? ` • ${item.year}` : ""}${added ? `\nAjouté le ${added}` : ""}\nSujet : ${strip(c.sujet)}\nCorrigé : ${strip(c.corrige)}\n\nLe sujet et ses fichiers seront effacés définitivement.`)) return;
   if (SB.on) {
     try { await sbAdminDeleteItem(item); } catch (err) { alert("Suppression impossible : " + (err.message || "erreur inconnue")); return; }
   }
