@@ -374,8 +374,31 @@ async function sbSignOut() {
   allAnnales = []; allExercises = []; allStudents = []; allTransactions = []; SB.messages = [];
   SB.solPromise = null; SB.solPending = false; SB.solFailed = false;
   sbStopAdminWatch();
+  sbStopHeartbeat();
   if (s) { try { await sbRaw("/auth/v1/logout", { method: "POST", token: s.access_token }); } catch (e) { /* déjà déconnecté */ } }
 }
+
+// ---------- Présence : le « En ligne » de l'admin ----------
+// Toutes les 2 minutes (page visible), le site note l'heure de passage de l'élève (profiles.last_seen_at).
+// Aucune attente : l'envoi part en arrière-plan et une erreur réseau est ignorée.
+const SB_HEARTBEAT_MS = 120000;
+function sbHeartbeat(force) {
+  if (!SB.on || !SB.session || !currentUser) return;
+  const now = Date.now();
+  if (!force && now - (SB.hbLast || 0) < 30000) return;
+  SB.hbLast = now;
+  sbApi("/rest/v1/rpc/touch_last_seen", { method: "POST", body: {} }).catch(() => { /* réseau coupé : prochain passage dans 2 min */ });
+}
+function sbStartHeartbeat() {
+  sbStopHeartbeat();
+  sbHeartbeat(true);
+  SB.hbTimer = setInterval(() => { if (document.visibilityState === "visible") sbHeartbeat(false); }, SB_HEARTBEAT_MS);
+  if (!SB.hbBound) {
+    SB.hbBound = true;
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && SB.hbTimer) sbHeartbeat(false); });
+  }
+}
+function sbStopHeartbeat() { clearInterval(SB.hbTimer); SB.hbTimer = null; }
 
 // ---------- Données de l'utilisateur ----------
 async function sbLoadMe() {
@@ -528,6 +551,7 @@ async function sbLoadAdminData() {
     const lp = lastPay.get(p.id);
     return {
       id: p.id, name: p.full_name || p.email || "—", email: p.email || "", serie: p.serie || "—", city: p.city || "", school: p.school || "",
+      lastSeen: p.last_seen_at ? (Date.parse(p.last_seen_at) || 0) : 0,
       registeredAt: String(p.created_at || "").slice(0, 10),
       hasPass: !!ap,
       onTrial: !ap && trialUsers.has(p.id),
@@ -576,6 +600,7 @@ async function sbEnterApp() {
   enterApp();
   sbStartMessages();
   sbStartAdminWatch();
+  sbStartHeartbeat();
 }
 
 // Quand le pass change (activé par l'admin, expiré, compte suspendu), l'écran se met à jour sans nouvelle connexion.
@@ -1044,11 +1069,18 @@ async function sbAdminPoll() {
   if (!SB.on || !SB.session || !currentUser || !currentUser.isAdmin || SB_ADMIN.busy) return;
   SB_ADMIN.busy = true;
   try {
-    const [pend, unread] = await Promise.all([
+    const sinceIso = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+    const [pend, unread, seen] = await Promise.all([
       sbGet("payments", "select=id,user_id,operator,payer_phone,created_at&status=eq.pending&order=created_at.desc&limit=100"),
-      sbGet("messages", "select=id,user_id,body,created_at&sender=eq.student&read_at=is.null&order=created_at.desc&limit=200")
+      sbGet("messages", "select=id,user_id,body,created_at&sender=eq.student&read_at=is.null&order=created_at.desc&limit=200"),
+      // Présence : seulement les élèves vus ces 10 dernières minutes (petite requête) ; si elle échoue, le reste continue.
+      sbGet("profiles", "select=id,last_seen_at&last_seen_at=gte." + encodeURIComponent(sinceIso) + "&order=last_seen_at.desc&limit=500").catch(() => null)
     ]);
     if (!currentUser || !currentUser.isAdmin) return;
+    if (Array.isArray(seen)) {
+      const byId = new Map(allStudents.map(x => [x.id, x]));
+      seen.forEach(r => { const st = byId.get(r.id); const t = Date.parse(r.last_seen_at); if (st && t) st.lastSeen = t; });
+    }
     const first = SB_ADMIN.first; SB_ADMIN.first = false;
     const newPay = pend.filter(p => !SB_ADMIN.seenPay.has(p.id));
     const newMsg = unread.filter(m => !SB_ADMIN.seenMsg.has(m.id));
@@ -1059,6 +1091,7 @@ async function sbAdminPoll() {
     const unknownUser = newMsg.some(m => !allStudents.some(s => s.id === m.user_id));
     if (!same || newPay.length || unknownUser) { await sbLoadAdminData(); renderAdminDashboard(); }
     else sbRenderAdminTodo();
+    if (typeof renderAdminPresence === "function") renderAdminPresence();
     sbAdminBadges();
     if (!first && (newPay.length || newMsg.length)) {
       const a = newPay[0], b = newMsg[0];

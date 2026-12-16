@@ -2172,6 +2172,44 @@ function processPayment(e) {
   `;
 }
 
+// ----- Présence des élèves (mode serveur) : « En ligne » = vu il y a moins de 5 minutes -----
+const PRESENCE_ONLINE_MS = 5 * 60 * 1000;
+function presenceOf(s) {
+  if (!SB.on || !s || s.lastSeen === undefined) return null; // mode sans serveur : pas de présence
+  if (!s.lastSeen) return { online: false, text: "Jamais vu" };
+  const d = Date.now() - s.lastSeen;
+  if (d < PRESENCE_ONLINE_MS) return { online: true, text: "En ligne" };
+  const min = Math.floor(d / 60000);
+  if (min < 60) return { online: false, text: `Vu il y a ${min} min` };
+  const h = Math.floor(min / 60);
+  if (h < 24) return { online: false, text: `Vu il y a ${h} h` };
+  const j = Math.floor(h / 24);
+  return { online: false, text: j === 1 ? "Vu hier" : `Vu il y a ${j} j` };
+}
+function presenceHtml(s) {
+  const p = presenceOf(s);
+  if (!p) return "";
+  return `<br><span class="presence ${p.online ? "presence-on" : "presence-off"}" data-presence="${esc(s.id)}">${p.online ? "●" : "○"} ${p.text}</span>`;
+}
+// Met à jour les pastilles et le compteur sur place, sans refaire le tableau (rien ne saute à l'écran).
+function renderAdminPresence() {
+  const byId = new Map(allStudents.map(x => [x.id, x]));
+  let online = 0;
+  allStudents.forEach(x => { const p = presenceOf(x); if (p && p.online) online++; });
+  document.querySelectorAll("[data-presence]").forEach(el => {
+    const p = presenceOf(byId.get(el.dataset.presence));
+    if (!p) return;
+    el.className = "presence " + (p.online ? "presence-on" : "presence-off");
+    el.textContent = (p.online ? "● " : "○ ") + p.text;
+  });
+  const k = document.getElementById("kpi-online");
+  if (k) {
+    k.classList.toggle("hidden", !SB.on);
+    k.classList.toggle("is-zero", online === 0);
+    k.textContent = online === 0 ? "○ Personne en ligne en ce moment" : `● ${online} en ligne maintenant`;
+  }
+}
+
 // ==================== TABLEAU DE BORD ADMINISTRATEUR ====================
 function renderAdminDashboard() {
   const totalStudents = allStudents.length;
@@ -2190,6 +2228,7 @@ function renderAdminDashboard() {
   renderAdminAnalytics();
   renderAdminTransactions();
   renderAdminCustomList();
+  renderAdminPresence();
   if (SB.on && typeof sbRenderAdminTodo === "function") sbRenderAdminTodo();
 }
 
@@ -2211,7 +2250,10 @@ function renderAdminStudents() {
     const matchSerie = serie === "ALL" || s.serie === serie;
     const matchPass = passFilter === "ALL" || (passFilter === "PAID" ? s.hasPass : !s.hasPass);
     return matchQ && matchSerie && matchPass;
-  }).sort((a, b) => String(b.registeredAt || "").localeCompare(String(a.registeredAt || "")));
+  }).sort((a, b) => {
+    if (SB.on) { const pa = presenceOf(a), pb = presenceOf(b); const oa = pa && pa.online ? 1 : 0, ob = pb && pb.online ? 1 : 0; if (oa !== ob) return ob - oa; }
+    return String(b.registeredAt || "").localeCompare(String(a.registeredAt || ""));
+  });
 
   const count = document.getElementById("admin-students-count");
   if (count) {
@@ -2229,8 +2271,8 @@ function renderAdminStudents() {
   }
   tbody.innerHTML = list.map(s => `
     <tr>
-      <td data-label="Candidat"><strong>${esc(s.name)}</strong></td>
-      <td data-label="Série, ville et lycée"><span><span class="tag-serie">${esc(s.serie)}</span> • ${esc(s.city || "Mali")}</span>${s.school ? `<br><small>${esc(s.school)}</small>` : ""}</td>
+      <td data-label="Candidat"><span class="cell-stack"><strong>${esc(s.name)}</strong>${presenceHtml(s)}</span></td>
+      <td data-label="Série, ville et lycée"><span class="cell-stack"><span><span class="tag-serie">${esc(s.serie)}</span> • ${esc(s.city || "Mali")}</span>${s.school ? `<br><small>${esc(s.school)}</small>` : ""}</span></td>
       <td data-label="Contact" class="cell-wrap">${esc(s.email)}</td>
       <td data-label="Inscription">${esc(s.registeredAt)}</td>
       <td data-label="Statut du Pass">
@@ -2266,6 +2308,7 @@ function viewStudentDetail(id) {
       <p><strong>Ville :</strong> ${esc(s.city || "Non renseignée")}</p>
       <p><strong>Lycée :</strong> ${esc(s.school || "Non renseigné")}</p>
       <p><strong>Date d'inscription :</strong> ${esc(s.registeredAt)}</p>
+      ${(() => { const p = presenceOf(s); if (!p) return ""; const when = s.lastSeen ? new Date(s.lastSeen).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : ""; return `<p><strong>Dernière visite :</strong> ${p.online ? "● En ligne maintenant" : p.text}${when && !p.online ? " (" + when + ")" : ""}</p>`; })()}
       <p><strong>Abonnement Pass Annuel :</strong> ${s.hasPass ? "✅ Actif (1 000 FCFA / an)" : (s.onTrial ? "🎁 Semaine gratuite en cours" : "❌ Compte Gratuit")}</p>
       <p><strong>Opérateur :</strong> ${esc(s.operator || "-")}</p>
       <p><strong>État du compte :</strong> ${esc(s.status)}</p>
