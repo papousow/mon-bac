@@ -334,7 +334,26 @@ function initAuthCanvas() {
 
 // ==================== AUTHENTIFICATION (ÉLÈVES, GOOGLE & ADMIN) ====================
 // Affiche l'un des trois formulaires : inscription, connexion ou mot de passe oublié.
+// Œil à côté des cases « mot de passe » : montre ou cache ce qui est tapé. Tout est recaché quand on change de formulaire.
+function setPasswordVisible(btn, visible) {
+  const input = document.getElementById(btn.dataset.pw);
+  if (!input) return;
+  input.type = visible ? "text" : "password";
+  btn.setAttribute("aria-pressed", visible ? "true" : "false");
+  btn.setAttribute("aria-label", visible ? "Cacher le mot de passe" : "Afficher le mot de passe");
+  const use = btn.querySelector("use");
+  if (use) use.setAttribute("href", visible ? "#i-eye-off" : "#i-eye");
+}
+function hideAllPasswords() { document.querySelectorAll(".pw-toggle").forEach(b => setPasswordVisible(b, false)); }
+document.addEventListener("click", e => {
+  const btn = e.target.closest ? e.target.closest(".pw-toggle") : null;
+  if (!btn) return;
+  const input = document.getElementById(btn.dataset.pw);
+  setPasswordVisible(btn, !!input && input.type === "password");
+});
+
 function showAuthForm(name) {
+  hideAllPasswords();
   const tabName = name === "register" ? "register" : "login";
   const indicator = document.getElementById("auth-tab-indicator");
   document.querySelectorAll(".auth-tab").forEach((t, idx) => {

@@ -2510,3 +2510,13 @@ html[data-theme="night"] input::placeholder, html[data-theme="night"] textarea::
 .home-sec-body { padding: 0.2rem 0.8rem 0.9rem; }
 button.mp-subj-link { display: block; width: 100%; text-align: left; background: none; border: none; padding: 0.35rem 0; font-family: inherit; color: inherit; cursor: pointer; border-radius: 8px; }
 button.mp-subj-link:hover .mp-subj-head b { color: var(--emerald-600); }
+
+/* ==================== ŒIL « VOIR LE MOT DE PASSE » (v38) ==================== */
+.pw-wrap { position: relative; }
+.pw-wrap input { padding-right: 3.1rem; }
+.pw-toggle { position: absolute; top: 0; right: 0; width: 46px; height: 100%; min-height: 44px; display: flex; align-items: center; justify-content: center; background: none; border: none; border-radius: 0 10px 10px 0; color: var(--slate-600); cursor: pointer; padding: 0; }
+.pw-toggle:hover { color: var(--emerald-700); }
+.pw-toggle:focus-visible { outline: 3px solid var(--gold-400); outline-offset: -3px; }
+.pw-toggle .ico { width: 22px; height: 22px; }
+.pw-toggle[aria-pressed="true"] { color: var(--emerald-700); }
+
