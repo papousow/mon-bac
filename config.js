@@ -13,5 +13,5 @@ const SUPABASE_CONFIG = {
   captchaSiteKey: "",
   // Connexion avec Google : mettre true SEULEMENT après avoir activé « Google » dans Supabase
   // (Authentication > Sign In / Providers > Google). Le secret client Google se saisit seulement dans Supabase, jamais ici.
-  googleLogin: false
+  googleLogin: true
 };
