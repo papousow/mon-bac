@@ -6,7 +6,7 @@
    Une fiche déjà présente (même série, matière et titre) est sautée : on peut relancer sans doublon. */
 (function () {
   const $ = id => document.getElementById(id);
-  const LOT_KINDS = ["bac", "blanc", "composition", "exercices", "recueil", "photo", "devoir", "cours", "trimestre"];
+  const LOT_KINDS = ["bac", "blanc", "exercices", "recueil", "photo", "devoir", "cours", "trimestre"]; // = types acceptés par la base (documents_kind_check)
   const LOT_MAX_FICHES = 200;
   const LOT_PATH = /^[A-Za-z0-9][A-Za-z0-9_\-./]{0,160}$/;
   const u16 = (d, o) => d.getUint16(o, true), u32 = (d, o) => d.getUint32(o, true);
@@ -85,6 +85,7 @@
       if (f.year != null && (typeof f.year !== "string" || f.year.length > 10)) return who + " : année invalide.";
       if (f.term != null && ![1, 2, 3].includes(f.term)) return who + " : trimestre invalide.";
       if (f.coef != null && !(Number.isInteger(f.coef) && f.coef >= 1 && f.coef <= 8)) return who + " : coefficient invalide.";
+      if (f.duration != null && !(typeof f.duration === "string" && /^\d{1,2} ?h( ?\d{2})?$/.test(f.duration))) return who + " : durée invalide (ex. 3 h).";
       const sujet = Array.isArray(f.sujet) ? f.sujet : [], corrige = Array.isArray(f.corrige) ? f.corrige : [];
       if (!sujet.length) return who + " (« " + f.title + " ») : aucun fichier de sujet.";
       if (sujet.length > FILE_MAX_COUNT || corrige.length > FILE_MAX_COUNT) return who + " : " + FILE_MAX_COUNT + " fichiers au maximum par fiche.";
@@ -156,7 +157,7 @@
         const fileList = await lotMakeFiles(f.sujet), solFileList = await lotMakeFiles(f.corrige);
         const item = await sbAdminAddContent({
           id: "custom-" + (Date.now() + i), category: f.category, kind: f.kind, serie: f.serie, subject: f.subject,
-          year: f.year || "", title: f.title, statement: "", solution: "", term: f.term || 0, coef: f.coef || NaN,
+          year: f.year || "", title: f.title, statement: "", solution: "", term: f.term || 0, coef: f.coef || NaN, duration: f.duration || "",
           fileList, solFileList, summary: f.summary || ""
         });
         (f.category === "annale" ? allAnnales : allExercises).unshift(item);

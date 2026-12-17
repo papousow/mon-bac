@@ -1318,7 +1318,7 @@ async function sbAdminAddContent(v) {
     const row = {
       id: v.id, category: v.category, kind: v.kind, serie: v.serie, subject: v.subject, year: v.year || null,
       term: v.term >= 1 && v.term <= 3 ? v.term : null, title: v.title, summary: v.summary,
-      statement: v.statement || null, coef: v.coef >= 1 && v.coef <= 8 ? v.coef : null,
+      statement: v.statement || null, coef: v.coef >= 1 && v.coef <= 8 ? v.coef : null, duration: v.duration || null,
       files, has_solution: !!(v.solution || filesSolution.length), published: true
     };
     await sbInsert("documents", row);

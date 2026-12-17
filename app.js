@@ -1176,7 +1176,7 @@ const HOME_SECTIONS = [
   { key: "photo", label: "Sujets en photo", kinds: ["photo"] },
   { key: "cours", label: "Cours", kinds: ["cours"] }
 ];
-const HOME_ICONS = { "Mathématiques": "📐", "Mathématiques financières": "💶", "Comptabilité": "🧾", "Économie": "📈", "Anglais": "🗣️", "Philosophie": "💭", "Français": "📖", "Physique": "⚛️", "Physique-Chimie": "⚗️", "SVT": "🌿", "Histoire-Géographie": "🌍" };
+const HOME_ICONS = { "Mathématiques": "📐", "Mathématiques financières": "💶", "Comptabilité": "🧾", "Économie": "📈", "Anglais": "🗣️", "Philosophie": "💭", "Français": "📖", "Physique": "⚛️", "Physique-Chimie": "⚗️", "SVT": "🌿", "Histoire-Géographie": "🌍", "Géographie": "🌍" };
 const HOME_PAGE = 12;
 let homeOpen = {};   // « série|matière|type » → ouvert (true) ou fermé (false), choix de l'élève
 let homeLimits = {}; // « série|matière|type » → nombre de fiches affichées
