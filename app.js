@@ -2586,7 +2586,8 @@ function renderAdminCustomList() {
     box.innerHTML = `<p class="link-note">Aucun sujet ajouté par l'administration pour le moment.</p>`;
     return;
   }
-  const same = (a, b) => a.id !== b.id && a.serie === b.serie && a.subject === b.subject && String(a.year) === String(b.year) && kindOf(a) === kindOf(b);
+  // Sans année (fiches d'exercices), seul un même titre compte comme doublon possible.
+  const same = (a, b) => a.id !== b.id && a.serie === b.serie && a.subject === b.subject && String(a.year) === String(b.year) && kindOf(a) === kindOf(b) && (String(a.year || "") !== "" || a.title === b.title);
   box.innerHTML = `<h3>Sujets ajoutés par l'administration (${mine.length})</h3>` + mine.map(i => {
     const c = customContent(i);
     const added = customAddedAt(i.id);

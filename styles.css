@@ -2628,3 +2628,19 @@ html.sb-restoring .boot-splash {
   .announce-group:nth-child(2) { display: none; }
   .announce-item { white-space: normal; padding-right: 0; }
 }
+
+/* ==================== VERSION 47 : IMPORT D'UN LOT (ADMIN) ==================== */
+.lot-box {
+  margin: 1.2rem 0;
+  padding: 1rem;
+  border: 1px dashed var(--slate-200);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.lot-box h3 { margin: 0 0 0.5rem; font-size: 1.02rem; }
+.lot-box .form-hint { margin: 0 0 0.7rem; }
+.lot-box .form-hint.ok { color: #0f7a3d; font-weight: 700; }
+.lot-box .form-hint.ko { color: #b42318; font-weight: 700; }
+.lot-bar { height: 10px; background: var(--slate-100, #e3e8f5); border-radius: 6px; overflow: hidden; margin: 0 0 0.7rem; }
+.lot-bar i { display: block; height: 100%; width: 0; background: #1f9d55; transition: width 0.2s; }
+.lot-bar.hidden { display: none; }
