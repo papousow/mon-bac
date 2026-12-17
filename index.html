@@ -10,7 +10,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" id="meta-theme-color" content="#022c22" />
   <!-- Thèmes (Émeraude, Océan, Nuit) : appliqués avant l'affichage, pour éviter tout clignotement -->
-  <script src="theme.js?v=49"></script>
+  <script src="theme.js?v=50"></script>
   <!-- v41 : si une session est gardée sur cet appareil, on n'affiche PAS la page de connexion pendant que le site la rouvre (écran d'attente à la place) : plus d'aller-retour visible à l'actualisation. -->
   <script>(function () { try { var s = JSON.parse(localStorage.getItem("monbac_sb_session") || "null"); if (s && s.access_token && s.refresh_token && s.user) document.documentElement.classList.add("sb-restoring"); } catch (e) { /* stockage bloqué : la page de connexion s'affiche normalement */ } })();</script>
   <title>MON BAC — Annales, Exercices, Devoirs, Cours & Corrigés du Baccalauréat (Mali)</title>
@@ -19,7 +19,7 @@
   <!-- Polices : chargées sans bloquer l'affichage (la page de connexion apparaît tout de suite avec les polices du téléphone, puis les polices MON BAC prennent le relais). -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap"></noscript>
-  <link rel="stylesheet" href="styles.css?v=49" />
+  <link rel="stylesheet" href="styles.css?v=50" />
   <link rel="icon" type="image/png" href="favicon.png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <!-- v44 : aperçu du lien quand on le partage (WhatsApp, Facebook, SMS…) : titre, description et image. Les adresses sont complètes (https://mon-bac.site/…) car les applications de partage ne lisent pas le site comme un navigateur. -->
@@ -1199,11 +1199,11 @@
           <div class="payment-methods-grid">
             <label class="pay-method selected">
               <input type="radio" name="pay_operator" value="Orange Money Mali" checked />
-              <img class="pay-logo" src="logos/orange-money.png?v=49" alt="" width="112" height="31" /><span>Orange Money</span>
+              <img class="pay-logo" src="logos/orange-money.png?v=50" alt="" width="112" height="31" /><span>Orange Money</span>
             </label>
             <label class="pay-method">
               <input type="radio" name="pay_operator" value="Wave Mali" />
-              <img class="pay-logo" src="logos/wave.png?v=49" alt="" width="36" height="36" /><span>Wave</span>
+              <img class="pay-logo" src="logos/wave.png?v=50" alt="" width="36" height="36" /><span>Wave</span>
             </label>
             <label class="pay-method">
               <input type="radio" name="pay_operator" value="Carte Bancaire" />
@@ -1242,10 +1242,10 @@
     </div>
   </div>
 
-  <script src="data.js?v=49"></script>
-  <script src="config.js?v=49"></script>
-  <script src="supabase.js?v=49"></script>
-  <script src="app.js?v=49"></script>
-  <script src="lot.js?v=49"></script>
+  <script src="data.js?v=50"></script>
+  <script src="config.js?v=50"></script>
+  <script src="supabase.js?v=50"></script>
+  <script src="app.js?v=50"></script>
+  <script src="lot.js?v=50"></script>
 </body>
 </html>

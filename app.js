@@ -381,6 +381,7 @@ function resetAuthForms() {
     if (f) f.reset();
   });
   hideAuthAlert();
+  if (typeof sbGoogleIdle === "function") sbGoogleIdle();
 }
 
 function normText(v) {

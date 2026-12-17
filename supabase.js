@@ -656,12 +656,41 @@ function sbGoogleVerifier(clear) {
   if (clear) { try { localStorage.removeItem(SB_GOOGLE_KEY); sessionStorage.removeItem(SB_GOOGLE_KEY); } catch (e) { /* rien */ } }
   return v;
 }
+// Rapidité (v50) : le bouton réagit tout de suite (message + bouton grisé, un seul départ à la fois),
+// et les connexions vers Supabase et Google sont ouvertes dès que le doigt ou la souris touche le bouton.
+let sbGoogleBusy = false;
+let sbGoogleTimer = 0;
+function sbGoogleIdle() {
+  sbGoogleBusy = false;
+  clearTimeout(sbGoogleTimer);
+  const b = document.getElementById("btn-google-signin");
+  if (b) { b.classList.remove("is-loading"); b.removeAttribute("aria-busy"); }
+}
+let sbGoogleWarmed = false;
+function sbGoogleWarm() {
+  if (sbGoogleWarmed) return;
+  sbGoogleWarmed = true;
+  ["https://accounts.google.com", SB.url].forEach(h => {
+    const l = document.createElement("link");
+    l.rel = "preconnect";
+    l.href = h;
+    document.head.appendChild(l);
+  });
+}
 async function sbGoogleStart() {
-  if (!SB.google) return;
+  if (!SB.google || sbGoogleBusy) return;
   if (sbInAppBrowser()) {
     showAuthAlert("Google n'accepte pas la connexion dans ce navigateur intégré (Facebook, Instagram, TikTok…). Ouvre mon-bac.site dans Chrome ou Safari, ou crée ton compte avec ton e-mail juste en dessous.");
     return;
   }
+  sbGoogleBusy = true;
+  const btn = document.getElementById("btn-google-signin");
+  if (btn) { btn.classList.add("is-loading"); btn.setAttribute("aria-busy", "true"); }
+  showAuthAlert("Ouverture de Google…", true);
+  sbGoogleTimer = setTimeout(() => {
+    sbGoogleIdle();
+    showAuthAlert("Google met du temps à répondre. Vérifie ta connexion et réessaie, ou crée ton compte avec ton e-mail.");
+  }, 20000);
   try {
     if (!(window.crypto && crypto.subtle && crypto.getRandomValues)) throw new Error("navigateur trop ancien");
     const raw = new Uint8Array(48);
@@ -669,10 +698,10 @@ async function sbGoogleStart() {
     const verifier = sbB64Url(raw);
     const challenge = sbB64Url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
     try { localStorage.setItem(SB_GOOGLE_KEY, verifier); sessionStorage.setItem(SB_GOOGLE_KEY, verifier); } catch (e) { /* rien */ }
-    showAuthAlert("Ouverture de Google…", true);
     const back = location.origin + location.pathname;
     location.href = SB.url + "/auth/v1/authorize?provider=google&redirect_to=" + encodeURIComponent(back) + "&code_challenge=" + challenge + "&code_challenge_method=s256";
   } catch (e) {
+    sbGoogleIdle();
     showAuthAlert("La connexion avec Google ne marche pas sur ce navigateur. Crée ton compte avec ton e-mail.");
   }
 }
@@ -756,6 +785,7 @@ function sbApplyUi() {
     const fresh = google.cloneNode(true);
     google.replaceWith(fresh);
     fresh.addEventListener("click", sbGoogleStart);
+    ["pointerenter", "touchstart", "focus"].forEach(ev => fresh.addEventListener(ev, sbGoogleWarm, { passive: true, once: true }));
   } else if (google) { google.classList.add("hidden"); const d = document.querySelector(".auth-divider"); if (d) d.classList.add("hidden"); }
   const lab = (id, text, ph) => {
     const el = $(id); if (!el) return;
