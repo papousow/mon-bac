@@ -10,6 +10,7 @@ const SB = { configured: false, on: false, url: "", key: "", session: null, me: 
   SB.configured = !!(SB.url && SB.key);
   SB.on = SB.configured && c.enabled === true;
   SB_CAPTCHA.key = String(c.captchaSiteKey || "").trim();
+  SB.google = SB.on && c.googleLogin === true;
 })();
 
 const SB_SESSION_KEY = "monbac_sb_session";
@@ -638,6 +639,104 @@ async function sbRefreshAccess(force) {
   renderFavorites();
 }
 
+// ---------- Connexion avec Google (v49) ----------
+// Flux « PKCE » : le site garde un secret à usage unique (verifier) ; Google renvoie un code, échangé contre la session.
+// Aucun jeton dans l'adresse. Le secret client Google n'est JAMAIS dans le site : il est seulement dans Supabase.
+const SB_GOOGLE_KEY = "monbac_google_pkce";
+function sbB64Url(bytes) {
+  let t = "";
+  bytes.forEach(b => { t += String.fromCharCode(b); });
+  return btoa(t).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+// Google refuse la connexion dans les navigateurs intégrés à une application (Facebook, Instagram, TikTok…).
+function sbInAppBrowser() { return /FBAN|FBAV|FB_IAB|FBIOS|Instagram|TikTok|musical_ly|Bytedance|Snapchat|MicroMessenger|; wv\)/i.test(navigator.userAgent || ""); }
+function sbGoogleVerifier(clear) {
+  let v = "";
+  try { v = localStorage.getItem(SB_GOOGLE_KEY) || sessionStorage.getItem(SB_GOOGLE_KEY) || ""; } catch (e) { /* stockage bloqué */ }
+  if (clear) { try { localStorage.removeItem(SB_GOOGLE_KEY); sessionStorage.removeItem(SB_GOOGLE_KEY); } catch (e) { /* rien */ } }
+  return v;
+}
+async function sbGoogleStart() {
+  if (!SB.google) return;
+  if (sbInAppBrowser()) {
+    showAuthAlert("Google n'accepte pas la connexion dans ce navigateur intégré (Facebook, Instagram, TikTok…). Ouvre mon-bac.site dans Chrome ou Safari, ou crée ton compte avec ton e-mail juste en dessous.");
+    return;
+  }
+  try {
+    if (!(window.crypto && crypto.subtle && crypto.getRandomValues)) throw new Error("navigateur trop ancien");
+    const raw = new Uint8Array(48);
+    crypto.getRandomValues(raw);
+    const verifier = sbB64Url(raw);
+    const challenge = sbB64Url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
+    try { localStorage.setItem(SB_GOOGLE_KEY, verifier); sessionStorage.setItem(SB_GOOGLE_KEY, verifier); } catch (e) { /* rien */ }
+    showAuthAlert("Ouverture de Google…", true);
+    const back = location.origin + location.pathname;
+    location.href = SB.url + "/auth/v1/authorize?provider=google&redirect_to=" + encodeURIComponent(back) + "&code_challenge=" + challenge + "&code_challenge_method=s256";
+  } catch (e) {
+    showAuthAlert("La connexion avec Google ne marche pas sur ce navigateur. Crée ton compte avec ton e-mail.");
+  }
+}
+// Retour de Google : « ?code=… » (réussite) ou « ?error=… » (refus, annulation). Renvoie true si l'adresse a été traitée ici.
+async function sbGoogleReturn() {
+  const qs = new URLSearchParams(location.search);
+  const code = qs.get("code");
+  const err = ((qs.get("error") || "") + " " + (qs.get("error_description") || "")).trim();
+  const pending = !!sbGoogleVerifier(false);
+  if (!code && !(err && pending)) return false;
+  history.replaceState(null, "", location.pathname);
+  const verifier = sbGoogleVerifier(true);
+  sbBootDone();
+  resetAuthForms();
+  if (!code || !verifier) {
+    showAuthAlert(/denied|cancel/i.test(err) ? "Connexion Google annulée. Tu peux réessayer ou créer ton compte avec ton e-mail." : "La connexion avec Google n'a pas abouti. Réessaie, ou crée ton compte avec ton e-mail.");
+    return true;
+  }
+  showAuthAlert("Connexion avec Google…", true);
+  try {
+    const t = await sbRaw("/auth/v1/token?grant_type=pkce", { method: "POST", body: { auth_code: code, code_verifier: verifier } });
+    sbSaveSession(t);
+    await sbEnterApp();
+  } catch (e) {
+    if (!e.handled) showAuthAlert(e.network ? e.message : "La connexion avec Google n'a pas abouti. Réessaie, ou crée ton compte avec ton e-mail.");
+  }
+  return true;
+}
+
+// ---------- Compte créé avec Google : série, ville et lycée (v49) ----------
+// L'élève ne peut pas modifier ces colonnes lui-même : la base fournit une fonction (complete_my_profile) qui met à jour SON profil.
+function sbProfileGateOpen() {
+  const f = document.getElementById("form-profile");
+  if (f) f.reset();
+  const a = document.getElementById("pf-alert");
+  if (a) a.classList.add("hidden");
+  openModal("profile-modal");
+}
+async function sbProfileSubmit(e) {
+  e.preventDefault();
+  const serie = document.getElementById("pf-serie").value;
+  const city = document.getElementById("pf-city").value.trim();
+  const school = document.getElementById("pf-school").value.trim();
+  const box = document.getElementById("pf-alert");
+  const fail = m => { box.textContent = m; box.classList.remove("hidden", "success"); };
+  if (!SERIES_LIST.some(x => x.code === serie)) { fail("Choisis ta série."); return; }
+  if (city.length < 2) { fail("Écris le nom de ta ville."); return; }
+  if (school.length < 2) { fail("Écris le nom de ton lycée (ou « Candidat libre »)."); return; }
+  const btn = document.getElementById("pf-submit");
+  btn.disabled = true;
+  try {
+    await sbApi("/rest/v1/rpc/complete_my_profile", { method: "POST", body: { p_serie: serie, p_city: city, p_school: school } });
+    currentUser.serie = serie; currentUser.city = city; currentUser.school = school;
+    closeModal("profile-modal");
+    enterApp();
+  } catch (err) {
+    fail(err.network ? err.message : "Impossible d'enregistrer pour le moment. Réessaie dans un instant.");
+  } finally { btn.disabled = false; }
+}
+function sbProfileDecline() {
+  closeModal("profile-modal");
+  logoutUser();
+}
+
 // ---------- Démarrage ----------
 function sbParseHash() {
   const h = location.hash.replace(/^#/, "");
@@ -649,8 +748,15 @@ function sbParseHash() {
 
 function sbApplyUi() {
   const $ = id => document.getElementById(id);
+  const pf = $("form-profile"); if (pf) pf.addEventListener("submit", sbProfileSubmit);
+  const pd = $("pf-decline"); if (pd) pd.addEventListener("click", sbProfileDecline);
   const google = $("btn-google-signin");
-  if (google) { google.classList.add("hidden"); const d = document.querySelector(".auth-divider"); if (d) d.classList.add("hidden"); }
+  if (google && SB.google) {
+    // Vrai bouton Google : on remplace l'ancien bouton (ancien mode hors ligne) pour retirer son ancien comportement.
+    const fresh = google.cloneNode(true);
+    google.replaceWith(fresh);
+    fresh.addEventListener("click", sbGoogleStart);
+  } else if (google) { google.classList.add("hidden"); const d = document.querySelector(".auth-divider"); if (d) d.classList.add("hidden"); }
   const lab = (id, text, ph) => {
     const el = $(id); if (!el) return;
     el.type = "email"; el.setAttribute("inputmode", "email"); el.autocomplete = "off";
@@ -742,6 +848,7 @@ async function sbBoot() {
   }, true);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") sbRefreshAccess(false); });
 
+  if (SB.google && await sbGoogleReturn()) return;
   const hash = sbParseHash();
   if (hash && (hash.error || hash.error_description || (hash.access_token && (hash.type === "recovery" || hash.type === "signup")))) {
     sbBootDone();

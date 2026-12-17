@@ -10,7 +10,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" id="meta-theme-color" content="#022c22" />
   <!-- Thèmes (Émeraude, Océan, Nuit) : appliqués avant l'affichage, pour éviter tout clignotement -->
-  <script src="theme.js?v=48"></script>
+  <script src="theme.js?v=49"></script>
   <!-- v41 : si une session est gardée sur cet appareil, on n'affiche PAS la page de connexion pendant que le site la rouvre (écran d'attente à la place) : plus d'aller-retour visible à l'actualisation. -->
   <script>(function () { try { var s = JSON.parse(localStorage.getItem("monbac_sb_session") || "null"); if (s && s.access_token && s.refresh_token && s.user) document.documentElement.classList.add("sb-restoring"); } catch (e) { /* stockage bloqué : la page de connexion s'affiche normalement */ } })();</script>
   <title>MON BAC — Annales, Exercices, Devoirs, Cours & Corrigés du Baccalauréat (Mali)</title>
@@ -19,7 +19,7 @@
   <!-- Polices : chargées sans bloquer l'affichage (la page de connexion apparaît tout de suite avec les polices du téléphone, puis les polices MON BAC prennent le relais). -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap"></noscript>
-  <link rel="stylesheet" href="styles.css?v=48" />
+  <link rel="stylesheet" href="styles.css?v=49" />
   <link rel="icon" type="image/png" href="favicon.png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <!-- v44 : aperçu du lien quand on le partage (WhatsApp, Facebook, SMS…) : titre, description et image. Les adresses sont complètes (https://mon-bac.site/…) car les applications de partage ne lisent pas le site comme un navigateur. -->
@@ -287,8 +287,47 @@
             <button type="button" class="theme-opt" data-theme-opt="night" aria-pressed="false"><span class="theme-sw sw-night"></span><span class="theme-lbl">Nuit</span></button>
           </div>
         </div>
-        <div class="auth-legal"><a href="#" onclick="openTerms(event)">Conditions d'utilisation</a></div>
+        <div class="auth-legal"><a href="#" onclick="openTerms(event)">Conditions d'utilisation</a> • <a href="/confidentialite.html">Confidentialité</a></div>
       </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODALE PROFIL (compte créé avec Google, v49) ==================== -->
+  <div id="profile-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="profile-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="profile-title">Complète ton profil</h3>
+      </div>
+      <p class="modal-sub">Dernière étape : dis-nous ta série, ta ville et ton lycée, pour que MON BAC t'affiche les bons sujets.</p>
+      <form id="form-profile" novalidate>
+        <div id="pf-alert" class="auth-alert hidden" role="alert"></div>
+        <div class="form-group">
+          <label for="pf-serie">Série</label>
+          <select id="pf-serie" required>
+            <option value="">Choisis ta série</option>
+            <option value="TSECO">TSECO (Économie)</option>
+            <option value="TSE">TSE (Sciences Exactes)</option>
+            <option value="TSEXP">TSEXP (Expérimentales)</option>
+            <option value="TSS">TSS (Sciences Sociales)</option>
+            <option value="TLL">TLL (Lettres &amp; Langues)</option>
+            <option value="TAL">TAL (Arts &amp; Lettres)</option>
+            <option value="STG">STG (Gestion)</option>
+            <option value="STI">STI (Techniques industrielles)</option>
+            <option value="BAC-PRO">BAC-PRO (Bac professionnel)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="pf-city">Ville</label>
+          <input type="text" id="pf-city" list="dl-villes" placeholder="Ex : Bamako" required autocomplete="off" autocapitalize="words" maxlength="80" />
+        </div>
+        <div class="form-group">
+          <label for="pf-school">Lycée</label>
+          <input type="text" id="pf-school" list="dl-lycees" placeholder="Ex : Lycée Askia Mohamed" required autocomplete="off" autocapitalize="words" maxlength="120" />
+          <p class="field-hint">Candidat libre ? Écris « Candidat libre ».</p>
+        </div>
+        <button type="submit" class="btn-primary-full" id="pf-submit">Enregistrer et continuer</button>
+        <button type="button" class="btn-outline-sm" id="pf-decline">Me déconnecter</button>
+      </form>
     </div>
   </div>
 
@@ -299,7 +338,7 @@
         <h3 id="terms-title">Conditions d'utilisation</h3>
         <button id="terms-close" class="modal-close" type="button" aria-label="Fermer" onclick="closeModal('terms-modal')">&times;</button>
       </div>
-      <p class="terms-version">MON BAC — version du 5 décembre 2026</p>
+      <p class="terms-version">MON BAC — version du 17 décembre 2026</p>
       <div id="terms-gate-note" class="terms-gate-note hidden">Nos conditions d'utilisation ont été mises à jour ou n'ont pas encore été acceptées pour ce compte. Lisez-les, puis acceptez pour continuer.</div>
       <div class="terms-body" id="terms-body" tabindex="0">
         <div class="terms-summary">
@@ -359,6 +398,7 @@
         <h4>Article 8 — Données personnelles</h4>
         <ul>
           <li><strong>Données collectées :</strong> nom, série, ville, lycée, e-mail ou téléphone, mot de passe, favoris et sujets révisés, informations de paiement (opérateur, numéro Mobile Money, référence de transaction), date d'acceptation des conditions, date de ta dernière visite sur le site (visible seulement par l'administration).</li>
+          <li><strong>Connexion avec Google :</strong> si tu choisis ce moyen, nous recevons de Google ton nom et ton adresse e-mail. Nous ne recevons jamais ton mot de passe Google et nous n'accédons ni à ta boîte Gmail, ni à tes contacts.</li>
           <li><strong>Pourquoi :</strong> créer et gérer votre compte, donner accès aux contenus, traiter les paiements, répondre à vos demandes, et améliorer le site.</li>
           <li><strong>Partage :</strong> nous ne vendons pas vos données et n'affichons pas de publicité ciblée. Elles ne sont communiquées qu'à l'opérateur de paiement pour traiter votre paiement, à notre hébergeur, ou aux autorités lorsque la loi l'exige.</li>
           <li><strong>Durée :</strong> tant que votre compte est actif, puis pendant la durée de conservation exigée par la loi pour les paiements.</li>
@@ -1039,7 +1079,7 @@
         </div>
         <div>
           Pass Annuel : <strong>1 000 FCFA pour 12 mois</strong> • toutes les séries
-          • <a href="#" class="footer-link" onclick="openTerms(event)">Conditions d'utilisation</a>
+          • <a href="#" class="footer-link" onclick="openTerms(event)">Conditions d'utilisation</a> • <a href="/confidentialite.html" class="footer-link">Confidentialité</a>
         </div>
       </div>
     </footer>
@@ -1159,11 +1199,11 @@
           <div class="payment-methods-grid">
             <label class="pay-method selected">
               <input type="radio" name="pay_operator" value="Orange Money Mali" checked />
-              <img class="pay-logo" src="logos/orange-money.png?v=48" alt="" width="112" height="31" /><span>Orange Money</span>
+              <img class="pay-logo" src="logos/orange-money.png?v=49" alt="" width="112" height="31" /><span>Orange Money</span>
             </label>
             <label class="pay-method">
               <input type="radio" name="pay_operator" value="Wave Mali" />
-              <img class="pay-logo" src="logos/wave.png?v=48" alt="" width="36" height="36" /><span>Wave</span>
+              <img class="pay-logo" src="logos/wave.png?v=49" alt="" width="36" height="36" /><span>Wave</span>
             </label>
             <label class="pay-method">
               <input type="radio" name="pay_operator" value="Carte Bancaire" />
@@ -1202,10 +1242,10 @@
     </div>
   </div>
 
-  <script src="data.js?v=48"></script>
-  <script src="config.js?v=48"></script>
-  <script src="supabase.js?v=48"></script>
-  <script src="app.js?v=48"></script>
-  <script src="lot.js?v=48"></script>
+  <script src="data.js?v=49"></script>
+  <script src="config.js?v=49"></script>
+  <script src="supabase.js?v=49"></script>
+  <script src="app.js?v=49"></script>
+  <script src="lot.js?v=49"></script>
 </body>
 </html>

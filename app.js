@@ -657,6 +657,8 @@ function enterApp() {
       renderExerciseSection();
     }
     switchMainView("catalog");
+    // Compte créé avec Google : pas encore de série, de ville ni de lycée → on les demande d'abord.
+    if (SB.on && !currentUser.serie) { sbProfileGateOpen(); return; }
     // Compte qui n'a pas encore accepté la version actuelle des conditions (ancien compte, connexion Google, mise à jour).
     if (currentUser.termsVersion !== TERMS_VERSION) {
       setTermsGate(true);
