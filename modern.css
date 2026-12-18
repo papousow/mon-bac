@@ -1,0 +1,199 @@
+/* ==================== MON BAC v52 : design moderne et défilement (repris de MON DEF) ====================
+   Couche posée par-dessus styles.css : mêmes couleurs (variables des thèmes Émeraude, Océan, Nuit),
+   aucune image ni police en plus, pour rester léger sur téléphone. */
+
+html { scroll-behavior: smooth; scroll-padding-top: 5rem; }
+
+/* ---------- Barre de progression du défilement ---------- */
+#scroll-progress {
+  position: fixed; top: 0; left: 0; height: 3px; width: 100%; z-index: 90;
+  transform-origin: 0 50%; transform: scaleX(0);
+  background: linear-gradient(90deg, var(--emerald-500), var(--gold-400));
+  pointer-events: none;
+}
+
+/* ---------- Page d'accueil qui défile ---------- */
+.auth-gate { flex-direction: column; justify-content: flex-start; padding-bottom: 4rem; }
+.auth-container { min-height: calc(100dvh - 7rem); margin: 0 auto; }
+#auth-canvas { height: 100vh; height: 100dvh; bottom: auto; }
+
+.scroll-hint {
+  position: relative; z-index: 2; margin: 0.5rem auto 0; display: inline-flex; flex-direction: column;
+  align-items: center; gap: 0.35rem; color: var(--on-deep-2); text-decoration: none;
+  font-size: 0.85rem; font-weight: 600; letter-spacing: 0.02em;
+}
+.scroll-hint-arrow {
+  width: 26px; height: 40px; border: 2px solid rgba(var(--on-deep-3-rgb), 0.6); border-radius: 14px; position: relative;
+}
+.scroll-hint-arrow::after {
+  content: ""; position: absolute; left: 50%; top: 7px; width: 4px; height: 8px; margin-left: -2px;
+  border-radius: 2px; background: var(--gold-400); animation: hintDrop 1.6s ease-in-out infinite;
+}
+@keyframes hintDrop { 0% { opacity: 0; transform: translateY(0); } 40% { opacity: 1; } 100% { opacity: 0; transform: translateY(14px); } }
+
+.landing { position: relative; z-index: 2; width: 100%; max-width: 1160px; margin: 0 auto; }
+.landing-section { padding: 4.5rem 0 0; }
+.landing-kicker {
+  color: var(--gold-400); font-weight: 700; font-size: 0.8rem; letter-spacing: 0.14em; text-transform: uppercase;
+  text-align: center; margin-bottom: 0.6rem;
+}
+.landing-title {
+  font-family: 'Playfair Display', Georgia, serif; font-size: clamp(1.7rem, 4.2vw, 2.6rem); line-height: 1.15;
+  text-align: center; margin-bottom: 2.2rem; color: var(--white);
+}
+
+.option-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4rem; }
+.option-card, .step-card, .number-band {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.03));
+  border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 22px;
+  box-shadow: 0 20px 45px rgba(var(--deepest-rgb), 0.35);
+}
+.option-card { padding: 1.8rem; transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.35s; }
+.option-card:hover { transform: translateY(-6px); border-color: rgba(var(--on-deep-3-rgb), 0.45); }
+.option-card-gold:hover { border-color: rgba(var(--gold400-rgb), 0.55); }
+.option-card h3 { font-size: 1.45rem; margin: 0.8rem 0 0.4rem; color: var(--white); }
+.option-card p { color: var(--on-deep); opacity: 0.9; margin-bottom: 1.1rem; }
+.option-tag {
+  display: inline-block; padding: 0.3rem 0.8rem; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
+  background: rgba(var(--em500-rgb), 0.18); color: var(--on-deep-3); border: 1px solid rgba(var(--em500-rgb), 0.35);
+}
+.option-card-gold .option-tag { background: rgba(var(--gold400-rgb), 0.15); color: var(--gold-300); border-color: rgba(var(--gold400-rgb), 0.4); }
+.chip-list { list-style: none; display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.chip-list li {
+  padding: 0.35rem 0.75rem; border-radius: 999px; font-size: 0.82rem; font-weight: 600;
+  background: rgba(255, 255, 255, 0.07); color: var(--on-deep); border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.steps-row { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2rem; }
+.step-card { padding: 1.6rem; }
+.step-card h3 { color: var(--white); font-size: 1.15rem; margin: 0.9rem 0 0.35rem; }
+.step-card p { color: var(--on-deep); opacity: 0.88; font-size: 0.95rem; }
+.step-num {
+  display: inline-grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 12px; font-weight: 800;
+  background: linear-gradient(135deg, var(--gold-400), var(--gold-600)); color: var(--on-gold);
+}
+
+.number-band { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; padding: 1.8rem 1rem; }
+.number-band strong { display: block; font-size: clamp(2rem, 6vw, 3rem); font-weight: 800; color: var(--gold-400); line-height: 1.1; }
+.number-band span { color: var(--on-deep-2); font-size: 0.9rem; }
+
+.landing-cta { text-align: center; }
+.landing-cta .landing-title { margin-bottom: 0.6rem; }
+.landing-cta p { color: var(--on-deep-2); margin-bottom: 1.4rem; }
+.landing-cta-btn { max-width: 320px; margin: 0 auto; }
+
+/* ---------- Apparition au défilement (seulement si le script tourne) ---------- */
+html.js-reveal .reveal { opacity: 0; transform: translateY(28px); transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.16, 1, 0.3, 1); }
+html.js-reveal .reveal.is-visible { opacity: 1; transform: none; }
+html.js-reveal .reveal-soft { opacity: 0; transform: translateY(14px); transition: opacity 0.5s ease, transform 0.5s ease; }
+html.js-reveal .reveal-soft.is-visible { opacity: 1; transform: none; }
+
+/* ---------- Application : barre du haut en verre, cartes plus douces ---------- */
+.topbar { transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.3s, box-shadow 0.3s, backdrop-filter 0.3s; }
+/* v50 : l'en-tête se cache quand on descend et revient dès qu'on remonte */
+.topbar.is-hidden { transform: translateY(-110%); box-shadow: none; }
+/* Menu ouvert : l'en-tête reste là, sans effet de verre, pour que le menu s'ouvre en plein écran */
+body.drawer-open .topbar { transform: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.topbar.is-scrolled {
+  background: rgba(var(--em950-rgb), 0.82);
+  -webkit-backdrop-filter: saturate(160%) blur(12px); backdrop-filter: saturate(160%) blur(12px);
+  box-shadow: 0 8px 30px rgba(var(--em950-rgb), 0.3);
+}
+.topbar.is-scrolled .topbar-inner { padding-top: 0.55rem; padding-bottom: 0.55rem; }
+.topbar-inner { transition: padding 0.3s; }
+
+.exam-card, .home-subj, .home-sec, .mp-card { transition: transform 0.25s ease, box-shadow 0.25s ease; }
+.exam-card:hover, .home-subj:hover { transform: translateY(-4px); box-shadow: var(--shadow-md); }
+.hero-banner { border-radius: 24px; }
+
+/* ---------- Bouton « Revenir en haut » ---------- */
+#back-to-top {
+  position: fixed; right: 1rem; bottom: 1.2rem; z-index: 60; width: 46px; height: 46px; border-radius: 50%;
+  border: 0; cursor: pointer; display: grid; place-items: center; font-size: 1.2rem; font-weight: 800;
+  background: var(--gold-400); color: var(--on-gold); box-shadow: 0 10px 24px rgba(var(--em950-rgb), 0.3);
+  opacity: 0; transform: translateY(16px) scale(0.9); pointer-events: none; transition: opacity 0.3s, transform 0.3s;
+}
+#back-to-top.is-shown { opacity: 1; transform: none; pointer-events: auto; }
+#back-to-top:focus-visible { outline: 3px solid var(--emerald-500); outline-offset: 3px; }
+
+/* ---------- MON BAC : trois séries sur trois colonnes, quatre chiffres ---------- */
+.option-cards-3 { grid-template-columns: repeat(3, 1fr); gap: 1.2rem; }
+.option-cards-3 .option-card { padding: 1.5rem; display: flex; flex-direction: column; }
+.option-cards-3 .option-card p { flex: 1 1 auto; }
+.option-card h3 small { display: block; font-size: 0.9rem; font-weight: 600; color: var(--on-deep-2); margin-top: 0.15rem; letter-spacing: 0; }
+.option-card h3 { letter-spacing: 0.02em; }
+.number-band-4 { grid-template-columns: repeat(4, 1fr); row-gap: 1.2rem; }
+
+
+/* ---------- Téléphones ---------- */
+@media (max-width: 860px) {
+  .auth-container { min-height: 0; }
+  .option-cards, .option-cards-3, .steps-row { grid-template-columns: 1fr; }
+  .number-band-4 { grid-template-columns: repeat(2, 1fr); }
+  .landing-section { padding-top: 3.2rem; }
+  .number-band { padding: 1.3rem 0.5rem; }
+}
+
+/* ---------- v52 : effets de défilement en plus ---------- */
+/* Les blocs d'une même rangée apparaissent l'un après l'autre (délai posé par modern.js) */
+html.js-reveal .reveal { transition-delay: var(--reveal-delay, 0s); }
+
+/* Les halos du fond bougent un peu moins vite que la page (profondeur) */
+.auth-gate .auth-glow { translate: 0 var(--parallax, 0px); }
+
+/* Chiffres qui défilent jusqu'à leur valeur */
+.number-band strong { font-variant-numeric: tabular-nums; }
+
+/* Flèches et points sous les séries (seulement quand les cartes défilent sur le côté) */
+.carousel-nav { display: none; }
+
+@media (max-width: 860px) {
+  /* Séries : on les fait glisser du doigt, une carte à la fois, la suivante dépasse un peu */
+  .option-cards-3 {
+    display: flex; gap: 0.9rem; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
+    margin: 0 -1.25rem; padding: 0.4rem 1.25rem 1rem; scroll-padding: 0 1.25rem;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  .option-cards-3::-webkit-scrollbar { display: none; }
+  .option-cards-3 .option-card { flex: 0 0 84%; scroll-snap-align: start; min-width: 0; }
+  .option-cards-3 .option-card:hover { transform: none; }
+  .carousel-nav { display: flex; align-items: center; justify-content: center; gap: 0.9rem; margin-top: 0.2rem; }
+  .carousel-dots { display: flex; gap: 0.15rem; }
+  .carousel-dots button {
+    width: 26px; height: 26px; padding: 0; border: 0; background: none; cursor: pointer;
+    display: grid; place-items: center;
+  }
+  .carousel-dots button::before {
+    content: ""; width: 8px; height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.28);
+    transition: width 0.3s, background-color 0.3s;
+  }
+  .carousel-dots button.on::before { width: 22px; background: var(--gold-400); }
+  .carousel-arrow {
+    width: 44px; height: 44px; border-radius: 50%; cursor: pointer; font-size: 1.6rem; line-height: 1; font-weight: 700;
+    background: rgba(255, 255, 255, 0.08); color: var(--white); border: 1px solid rgba(255, 255, 255, 0.22);
+    display: grid; place-items: center; padding-bottom: 0.15rem; transition: background-color 0.2s, opacity 0.2s;
+  }
+  .carousel-arrow:hover { background: rgba(var(--gold400-rgb), 0.22); }
+  .carousel-arrow:disabled { opacity: 0.35; cursor: default; }
+  .carousel-arrow:focus-visible, .carousel-dots button:focus-visible { outline: 2px solid var(--gold-400); outline-offset: 2px; }
+
+  /* Étapes : les cartes s'empilent l'une sur l'autre en descendant */
+  .steps-row { display: block; }
+  .steps-row .step-card {
+    position: sticky; top: calc(1.2rem + var(--stack, 0) * 0.9rem); margin-bottom: 1.1rem;
+    background: linear-gradient(160deg, rgba(var(--em900-rgb), 0.97), rgba(var(--em950-rgb), 0.98));
+  }
+  .steps-row .step-card:nth-child(2) { --stack: 1; }
+  .steps-row .step-card:nth-child(3) { --stack: 2; }
+}
+
+/* ---------- Moins d'animations si l'élève l'a demandé dans son téléphone ---------- */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  html.js-reveal .reveal, html.js-reveal .reveal-soft { opacity: 1; transform: none; transition: none; }
+  .scroll-hint-arrow::after { animation: none; opacity: 1; }
+  .auth-gate .auth-glow { translate: none; }
+  .option-cards-3 { scroll-behavior: auto; }
+  .option-card, .exam-card, .home-subj, #back-to-top, .topbar { transition: none; }
+  .option-card:hover, .exam-card:hover, .home-subj:hover { transform: none; }
+}

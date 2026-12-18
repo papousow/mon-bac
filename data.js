@@ -60,9 +60,9 @@ const BAC_DATE = "";
 const PROMO_FIN = "2027-01-01T00:00:00Z";
 // Bandeau d'annonces défilantes (haut de la page de connexion et de l'espace élève). Une annonce disparaît toute seule à sa date « fin » (AAAA-MM-JJTHH:MM:SSZ ; vide = sans fin).
 // Pour changer ou ajouter une annonce, modifier cette liste ; pour tout retirer, mettre [].
-const ANNONCES = [
-  { texte: "🎁 Corrigés gratuits pour tous jusqu'au 31 décembre 2026 — ensuite, le Pass Annuel : 1 000 FCFA pour 12 mois.", fin: PROMO_FIN }
-];
+// v52 (18 décembre 2026) : bandeau retiré à la demande du propriétaire. Ancienne annonce, à remettre ici si besoin :
+//   { texte: "🎁 Corrigés gratuits pour tous jusqu'au 31 décembre 2026 — ensuite, le Pass Annuel : 1 000 FCFA pour 12 mois.", fin: PROMO_FIN }
+const ANNONCES = [];
 
 const INITIAL_ANNALES = []; // les sujets sont dans catalogue.js (PDF hébergés)
 

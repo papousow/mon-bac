@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap"></noscript>
   <link rel="stylesheet" href="styles.css?v=50" />
+  <link rel="stylesheet" href="modern.css?v=52" />
   <link rel="icon" type="image/png" href="favicon.png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <!-- v44 : aperçu du lien quand on le partage (WhatsApp, Facebook, SMS…) : titre, description et image. Les adresses sont complètes (https://mon-bac.site/…) car les applications de partage ne lisent pas le site comme un navigateur. -->
@@ -88,24 +89,22 @@
           Réussis ton examen avec <span class="text-gold">MON BAC</span>
         </h1>
         <p class="auth-hero-subtitle">
-          Retrouve gratuitement les sujets du Bac malien et les exercices classés par série
-          (<strong>TSECO, TSE, TSEXP, TSS, TLL, TAL, STG, STI</strong>). <span data-promo="on">Les corrigés sont
-          <strong>gratuits jusqu'au 31 décembre 2026</strong>, puis ouverts avec le
-          <strong>Pass Annuel à 1 000 FCFA / an</strong>.</span><span data-promo="off" hidden>Les corrigés sont ouverts avec le
-          <strong>Pass Annuel à 1 000 FCFA / an</strong>.</span>
+          Retrouve gratuitement les sujets du Bac malien, leurs corrigés et les exercices, classés par série
+          (<strong>TSECO, TSE, TSEXP, TSS, TLL, TAL, STG, STI</strong>).
+          <strong>Sujets et corrigés sont gratuits pour tous les inscrits.</strong>
         </p>
 
         <!-- Carte 3D flottante -->
         <div class="floating-preview-card">
           <div class="preview-header">
             <span class="badge-serie">Chaque sujet</span>
-            <span class="badge-price">Pass 1 000 F / an</span>
+            <span class="badge-price">Gratuit</span>
           </div>
-          <h3>L'énoncé est gratuit, le corrigé s'ouvre avec le Pass</h3>
-          <p>Ouvre le sujet en PDF depuis ton téléphone. Le corrigé, rédigé par MON BAC étape par étape, se débloque avec le Pass Annuel.</p>
+          <h3>L'énoncé et le corrigé sont gratuits</h3>
+          <p>Ouvre le sujet en PDF depuis ton téléphone, puis le corrigé rédigé par MON BAC étape par étape.</p>
           <div class="preview-footer">
             <span>📄 Énoncé gratuit</span>
-            <span>🔒 Corrigé avec le Pass</span>
+            <span>✅ Corrigé gratuit</span>
           </div>
         </div>
 
@@ -119,8 +118,8 @@
             <span>Sujets, exercices et cours</span>
           </div>
           <div class="stat-box">
-            <strong>1 000 F</strong>
-            <span>Pass Annuel (12 mois)</span>
+            <strong>0 F</strong>
+            <span>Sujets et corrigés</span>
           </div>
         </div>
       </div>
@@ -289,6 +288,66 @@
         </div>
         <div class="auth-legal"><a href="#" onclick="openTerms(event)">Conditions d'utilisation</a> • <a href="/confidentialite.html">Confidentialité</a></div>
       </div>
+    </div>
+    <a href="#decouvrir" class="scroll-hint" aria-label="Découvrir MON BAC"><span>Découvre MON BAC</span><span class="scroll-hint-arrow" aria-hidden="true"></span></a>
+
+    <!-- ==================== PAGE D'ACCUEIL QUI DÉFILE (v52, comme MON DEF) ==================== -->
+    <!-- Séries, matières, années et chiffres relevés dans la base le 18 décembre 2026 (sujets publiés). -->
+    <div class="landing" id="decouvrir">
+      <section class="landing-section">
+        <p class="landing-kicker reveal">Trois séries, bien séparées</p>
+        <h2 class="landing-title reveal">Choisis ta série, on range tout pour toi</h2>
+        <div class="option-cards option-cards-3">
+          <article class="option-card reveal">
+            <span class="option-tag">Depuis 1988</span>
+            <h3>TSECO <small>Sciences économiques</small></h3>
+            <p>L'économie, la gestion et les maths appliquées.</p>
+            <ul class="chip-list"><li>Mathématiques</li><li>Mathématiques financières</li><li>Comptabilité</li><li>Économie</li><li>Philosophie</li><li>Anglais</li></ul>
+          </article>
+          <article class="option-card option-card-gold reveal">
+            <span class="option-tag">Depuis 2010</span>
+            <h3>TLL <small>Langues et littérature</small></h3>
+            <p>Les lettres et les langues, avec les maths de la série.</p>
+            <ul class="chip-list"><li>Mathématiques</li><li>Français</li><li>Anglais</li></ul>
+          </article>
+          <article class="option-card reveal">
+            <span class="option-tag">Depuis 1998</span>
+            <h3>TSS <small>Sciences sociales</small></h3>
+            <p>Les sciences humaines, avec l'histoire, la géographie et la philosophie.</p>
+            <ul class="chip-list"><li>Mathématiques</li><li>Histoire-Géographie</li><li>Philosophie</li></ul>
+          </article>
+        </div>
+        <div class="carousel-nav">
+          <button type="button" class="carousel-arrow" data-dir="-1" aria-label="Série précédente">‹</button>
+          <div class="carousel-dots"></div>
+          <button type="button" class="carousel-arrow" data-dir="1" aria-label="Série suivante">›</button>
+        </div>
+      </section>
+
+      <section class="landing-section">
+        <p class="landing-kicker reveal">En trois étapes</p>
+        <h2 class="landing-title reveal">Comment ça marche</h2>
+        <ol class="steps-row">
+          <li class="step-card reveal"><span class="step-num">1</span><h3>Crée ton compte</h3><p>Avec ton e-mail ou ton compte Google.</p></li>
+          <li class="step-card reveal"><span class="step-num">2</span><h3>Choisis ta série</h3><p>TSECO, TLL, TSS… : tu ne vois que ce qui te concerne.</p></li>
+          <li class="step-card reveal"><span class="step-num">3</span><h3>Révise</h3><p>Ouvre les sujets et les corrigés en PDF sur ton téléphone, matière par matière.</p></li>
+        </ol>
+      </section>
+
+      <section class="landing-section">
+        <div class="number-band number-band-4 reveal">
+          <div><strong data-count="9">9</strong><span>séries du Bac</span></div>
+          <div><strong data-count="470" data-suffix="+">470+</strong><span>sujets en ligne</span></div>
+          <div><strong data-count="170" data-suffix="+">170+</strong><span>corrigés</span></div>
+          <div><strong>1978</strong><span>premières annales</span></div>
+        </div>
+      </section>
+
+      <section class="landing-section landing-cta reveal">
+        <h2 class="landing-title">Prêt à réviser ?</h2>
+        <p>L'inscription est gratuite et prend une minute.</p>
+        <button type="button" class="btn-primary-full landing-cta-btn" data-scroll-signup>Créer mon compte</button>
+      </section>
     </div>
   </div>
 
@@ -1242,10 +1301,11 @@
     </div>
   </div>
 
-  <script src="data.js?v=50"></script>
+  <script src="data.js?v=52"></script>
   <script src="config.js?v=50"></script>
   <script src="supabase.js?v=50"></script>
   <script src="app.js?v=50"></script>
   <script src="lot.js?v=50"></script>
+  <script src="modern.js?v=52"></script>
 </body>
 </html>
