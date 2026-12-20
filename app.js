@@ -2252,6 +2252,7 @@ function renderAdminDashboard() {
   renderAdminTransactions();
   renderAdminCustomList();
   renderAdminPresence();
+  if (typeof visitesMarquerAdmin === "function") visitesMarquerAdmin();
   if (SB.on && typeof sbRenderAdminTodo === "function") sbRenderAdminTodo();
 }
 
@@ -2260,6 +2261,7 @@ function switchAdminTab(tabName) {
   document.querySelectorAll(".admin-panel").forEach(p => p.classList.add("hidden"));
   document.getElementById("admin-tab-" + tabName).classList.remove("hidden");
   if (SB.on && tabName === "chat" && typeof sbAdminRefreshChats === "function") sbAdminRefreshChats().catch(() => {});
+  if (tabName === "visites" && typeof visitesCharger === "function") visitesCharger();
   if (SB.on && tabName === "todo" && typeof sbRenderAdminTodo === "function") sbRenderAdminTodo();
 }
 

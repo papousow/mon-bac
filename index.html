@@ -460,6 +460,7 @@
         <h4>Article 8 — Données personnelles</h4>
         <ul>
           <li><strong>Données collectées :</strong> nom, série, ville, lycée, e-mail ou téléphone, mot de passe, favoris et sujets révisés, informations de paiement (opérateur, numéro Mobile Money, référence de transaction), date d'acceptation des conditions, date de ta dernière visite sur le site (visible seulement par l'administration).</li>
+          <li><strong>Statistiques de visite :</strong> pour savoir quelles pages sont lues, MON BAC compte les visites de façon anonyme : page consultée, date, site d'origine (par exemple Google) et type d'appareil. Sans cookie, sans adresse IP et sans lien avec ton compte.</li>
           <li><strong>Connexion avec Google :</strong> si tu choisis ce moyen, nous recevons de Google ton nom et ton adresse e-mail. Nous ne recevons jamais ton mot de passe Google et nous n'accédons ni à ta boîte Gmail, ni à tes contacts.</li>
           <li><strong>Pourquoi :</strong> créer et gérer votre compte, donner accès aux contenus, traiter les paiements, répondre à vos demandes, et améliorer le site.</li>
           <li><strong>Partage :</strong> nous ne vendons pas vos données et n'affichons pas de publicité ciblée. Elles ne sont communiquées qu'à l'opérateur de paiement pour traiter votre paiement, à notre hébergeur, ou aux autorités lorsque la loi l'exige.</li>
@@ -963,6 +964,7 @@
         <button class="admin-subtab hidden" id="admintab-chat" data-admintab="chat" onclick="switchAdminTab('chat')">💬 Discussions<span id="chat-badge" class="msg-badge hidden">0</span></button>
         <button class="admin-subtab active" data-admintab="students" onclick="switchAdminTab('students')">👥 Base des Élèves Inscrits</button>
         <button class="admin-subtab" data-admintab="analytics" onclick="switchAdminTab('analytics')">📊 Statistiques par Série & Paiements</button>
+        <button class="admin-subtab" data-admintab="visites" onclick="switchAdminTab('visites')">📈 Visites du site</button>
         <button class="admin-subtab" data-admintab="content" onclick="switchAdminTab('content')">📝 Publier un Sujet / Exercice</button>
         <button class="admin-subtab" data-admintab="transactions" onclick="switchAdminTab('transactions')">💳 Journal des Paiements (1 000 F)</button>
       </div>
@@ -1036,6 +1038,23 @@
             <div id="chart-operators-bars" class="bar-chart-list"></div>
           </div>
         </div>
+      </div>
+
+      <!-- Onglet Admin : Visites du site (compteur.js + admin-visites.js) -->
+      <div id="admin-tab-visites" class="admin-panel hidden">
+        <div class="table-toolbar" style="grid-template-columns:auto 1fr auto;align-items:center;">
+          <label for="visites-periode" style="font-weight:700;">Période</label>
+          <select id="visites-periode" onchange="visitesCharger()">
+            <option value="7">7 derniers jours</option>
+            <option value="30" selected>30 derniers jours</option>
+            <option value="90">90 derniers jours</option>
+            <option value="365">12 derniers mois</option>
+          </select>
+          <button type="button" class="btn-outline-sm" onclick="visitesCharger()">🔄 Actualiser</button>
+        </div>
+        <p id="visites-msg" class="form-hint" role="status" aria-live="polite"></p>
+        <div id="visites-contenu"></div>
+        <p class="form-hint">Comptage anonyme : page, date, site d'origine et type d'appareil, sans cookie ni adresse IP. Les visites faites depuis cet appareil d'administration ne sont pas comptées.</p>
       </div>
 
       <!-- Onglet Admin 3 : Ajouter du contenu -->
@@ -1326,8 +1345,10 @@
   <script src="config.js?v=51"></script>
   <script src="supabase.js?v=51"></script>
   <script src="bac2027.js?v=59"></script>
-  <script src="app.js?v=56"></script>
+  <script src="app.js?v=57"></script>
   <script src="lot.js?v=51"></script>
   <script src="modern.js?v=54"></script>
+  <script src="admin-visites.js?v=1"></script>
+  <script src="compteur.js?v=1"></script>
 </body>
 </html>
