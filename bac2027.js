@@ -3,7 +3,8 @@
 // C'est un comptage des sujets passés, pas une prédiction. Le serveur décide de ce que chacun voit :
 // tout inscrit voit le chapitre et le sujet d'entraînement échantillons ; les autres demandent un Pass payé ou accordé par l'admin.
 // v55 : en plus du comptage, chaque rapport peut avoir des sujets d'entraînement (énoncé + corrigé) construits par MON BAC.
-const BAC27 = { reports: [], chapters: [], sujets: [], loaded: false, failed: false, loading: null };
+// v56 : la rubrique s'ouvre sur la liste des matières (une carte par matière, rangées par série) ; on touche une matière pour entrer dedans.
+const BAC27 = { reports: [], chapters: [], sujets: [], loaded: false, failed: false, loading: null, sel: null };
 
 const BAC27_PRIO = {
   prioritaire: { label: "À réviser en priorité", cls: "p1" },
@@ -13,7 +14,7 @@ const BAC27_PRIO = {
 };
 
 function bac27Reset() {
-  BAC27.reports = []; BAC27.chapters = []; BAC27.sujets = []; BAC27.loaded = false; BAC27.failed = false; BAC27.loading = null;
+  BAC27.reports = []; BAC27.chapters = []; BAC27.sujets = []; BAC27.loaded = false; BAC27.failed = false; BAC27.loading = null; BAC27.sel = null;
 }
 function bac27HasAccess() {
   return !!(currentUser && (currentUser.hasPass || currentUser.isAdmin));
@@ -211,6 +212,58 @@ function bac27ReportHtml(r) {
   </section>`;
 }
 
+// ---------- v56 : liste des matières, puis une matière ----------
+// Ce que l'élève voit déjà dans une matière (le serveur ne renvoie que ce que son accès permet).
+function bac27Visible(r) {
+  return BAC27.chapters.filter(c => c.rapport_id === r.id).length + BAC27.sujets.filter(x => x.rapport_id === r.id).length;
+}
+function bac27Plural(n, one, many) { return `${n} ${n > 1 ? many : one}`; }
+function bac27CardMeta(r) {
+  const parts = [];
+  if ((r.nb_sujets || 0) > 0) {
+    parts.push(bac27Plural(r.nb_chapitres || 0, "chapitre classé", "chapitres classés"));
+    parts.push(bac27Plural(r.nb_sujets, "sujet lu", "sujets lus"));
+  }
+  if ((r.nb_probables || 0) > 0) parts.push(bac27Plural(r.nb_probables, "sujet d'entraînement avec corrigé", "sujets d'entraînement avec corrigé"));
+  return parts.join(" · ") || "Bientôt";
+}
+function bac27CardTag(r) {
+  if (bac27HasAccess()) return `<span class="b27-tag on">✅ Ouvert</span>`;
+  const free = bac27Visible(r);
+  return free
+    ? `<span class="b27-tag">🔒 ${free} exemple${free > 1 ? "s" : ""} gratuit${free > 1 ? "s" : ""}</span>`
+    : `<span class="b27-tag">🔒 Pass Annuel</span>`;
+}
+function bac27SubjectCard(r) {
+  return `<button type="button" class="home-subj b27-subj" data-id="${esc(r.id)}" onclick="bac27Pick(this.dataset.id)" aria-label="${esc(r.subject)}, série ${esc(r.serie)}. Ouvrir la matière">
+    <span class="hs-ico" aria-hidden="true">${(typeof HOME_ICONS !== "undefined" && HOME_ICONS[r.subject]) || "📚"}</span>
+    <span class="hs-name">${esc(r.subject)}</span>
+    <span class="hs-meta">${esc(bac27CardMeta(r))}</span>
+    ${bac27CardTag(r)}
+  </button>`;
+}
+function bac27ScrollTop() {
+  const el = document.getElementById("bac27-root");
+  if (el) window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + window.scrollY - 76));
+}
+function bac27Pick(id) { BAC27.sel = id; renderBac27(); bac27ScrollTop(); }
+function bac27Back() { BAC27.sel = null; renderBac27(); bac27ScrollTop(); }
+// Les séries dans l'ordre d'apparition (la série de l'élève d'abord), chacune avec ses matières.
+function bac27Groups(reports) {
+  const m = new Map();
+  reports.forEach(r => { if (!m.has(r.serie)) m.set(r.serie, []); m.get(r.serie).push(r); });
+  return [...m.entries()];
+}
+function bac27ListHtml(reports) {
+  return bac27Groups(reports).map(([serie, list]) => {
+    const mine = currentUser && serie === currentUser.serie;
+    const nm = typeof mpSerieName === "function" ? mpSerieName(serie) : "";
+    return `<div class="home-head b27-serie-head"><h3>Série ${esc(serie)} · ${bac27Plural(list.length, "matière", "matières")}${mine ? ` <span class="b27-mine">ta série</span>` : ""}</h3>
+      <p>${nm ? esc(nm) + ". " : ""}Choisis une matière pour entrer dedans.</p></div>
+      <div class="home-subjects b27-subjects">${list.map(bac27SubjectCard).join("")}</div>`;
+  }).join("");
+}
+
 function renderBac27() {
   const root = document.getElementById("bac27-root");
   if (!root) return;
@@ -238,9 +291,20 @@ function renderBac27() {
       ? `<div class="mp-card mp-pass"><strong>⏳ Demande de Pass en cours</strong><p>Ton paiement est en cours de vérification. Tu seras prévenu dans ta messagerie dès que c'est ouvert.</p></div>`
       : "");
   const mineMissing = currentUser && !currentUser.isAdmin && !reports.some(r => r.serie === currentUser.serie)
-    ? `<div class="mp-card"><strong>Ta série arrive bientôt</strong><p>Le rapport de ta série (${esc(currentUser.serie)}) n'est pas encore prêt. Tu peux déjà voir ci-dessous comment sont faits les rapports prêts.</p></div>`
+    ? `<div class="mp-card"><strong>Ta série arrive bientôt</strong><p>Le rapport de ta série (${esc(currentUser.serie)}) n'est pas encore prêt. Tu peux déjà ouvrir les matières prêtes ci-dessous.</p></div>`
     : "";
-  root.innerHTML = status + mineMissing + reports.map(bac27ReportHtml).join("");
+  // Une seule matière disponible : on y entre directement. Sinon : liste des matières, ou la matière choisie.
+  let cur = BAC27.sel ? reports.find(r => r.id === BAC27.sel) : null;
+  if (!cur) BAC27.sel = null;
+  if (!cur && reports.length === 1) cur = reports[0];
+  if (cur) {
+    const back = reports.length > 1
+      ? `<button type="button" class="home-back" onclick="bac27Back()">← Série ${esc(cur.serie)} : toutes les matières</button>`
+      : "";
+    root.innerHTML = (reports.length === 1 ? status : "") + back + bac27ReportHtml(cur);
+    return;
+  }
+  root.innerHTML = status + mineMissing + bac27ListHtml(reports);
 }
 function bac27PassEnd() {
   const end = currentUser && currentUser.passUntil ? new Date(currentUser.passUntil) : null;

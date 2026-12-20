@@ -2742,3 +2742,14 @@ html.sb-restoring .boot-splash {
   .b27-corr > .b27-rich { padding: 0 0.6rem 0.8rem; }
 }
 
+/* ---------- v56 : Objectif BAC 2027 rangé par matière ---------- */
+.b27-serie-head { margin-top: 1.1rem; }
+.b27-serie-head h3 .b27-mine { margin-left: 0.35rem; }
+.b27-subjects { margin-bottom: 1.2rem; }
+.b27-subj { min-height: 140px; }
+.b27-subj .hs-meta { overflow-wrap: anywhere; }
+.b27-tag { margin-top: auto; align-self: flex-start; padding: 0.15rem 0.6rem; border-radius: 999px; font-size: 0.74rem; font-weight: 800; line-height: 1.35; background: var(--amber-50); border: 1px solid var(--gold-300); color: var(--amber-800); }
+.b27-tag.on { background: var(--emerald-50); border-color: var(--emerald-100); color: var(--ink-800); }
+.b27-subj .hs-meta { margin-bottom: 0.55rem; }
+#bac27-root .home-back { display: inline-flex; align-items: center; }
+#bac27-root .b27-report { margin-top: 0.4rem; }

@@ -911,6 +911,8 @@ function logoutUser() {
 // ==================== NAVIGATION PRINCIPALE ====================
 function switchMainView(viewName) {
   const fromMenu = drawerIsOpen();
+  const bac27View = document.getElementById("view-bac2027");
+  const wasBac27 = !!bac27View && !bac27View.classList.contains("hidden");
   closeDrawer(false);
   document.querySelectorAll(".main-section").forEach(sec => sec.classList.add("hidden"));
   document.querySelectorAll(".nav-btn").forEach(btn => {
@@ -923,7 +925,11 @@ function switchMainView(viewName) {
 
   if (RUBRIQUES[viewName]) renderRubrique(viewName);
   if (viewName === "favorites") renderFavorites();
-  if (viewName === "bac2027") renderBac27();
+  if (viewName === "bac2027") {
+    // On arrive depuis une autre rubrique (ou depuis le menu) : on repart de la liste des matières.
+    if ((!wasBac27 || fromMenu) && typeof BAC27 !== "undefined") BAC27.sel = null;
+    renderBac27();
+  }
   if (viewName === "parcours") renderParcours();
   if (SB.on && viewName !== "messages") SB.highlight = null;
   if (viewName === "messages" && SB.on) { sbRenderMessages(); sbLoadMessages().catch(() => {}); }
