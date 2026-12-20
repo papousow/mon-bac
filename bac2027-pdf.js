@@ -1,7 +1,9 @@
-// ==================== PDF « OBJECTIF BAC 2027 » (v57) ====================
+// ==================== PDF « OBJECTIF BAC 2027 » (v57, visionneuse v58) ====================
 // Fabrique de vrais fichiers PDF (texte net, accents et symboles de maths) directement sur l'appareil de l'élève.
 // Rien n'est envoyé nulle part : le PDF est construit à partir de ce que le serveur a déjà renvoyé à cet élève
 // (sans Pass : les exemples gratuits seulement). Chargé à la demande par bac2027.js (bouton « Télécharger en PDF »).
+// v58 : MBPDF.view() montre les pages dans le site (dessinées sur des canvas à partir des mêmes instructions que le fichier PDF),
+// sans dépendre du lecteur PDF du navigateur (Chrome Android n'affiche pas un PDF dans une page).
 // Polices : fonts/mb-regular.ttf et fonts/mb-bold.ttf (DejaVu Sans Condensed, réduites) + fonts/mb-fonts.json (largeurs).
 "use strict";
 const MBPDF = (function () {
@@ -447,7 +449,7 @@ const MBPDF = (function () {
     make(doc);
     doc.decorate();
     const blob = await serialize(doc, meta);
-    return { blob, filename, pages: doc.pages.length };
+    return { blob, filename, pages: doc.pages.length, ops: doc.pages, F, title: meta.title, short: meta.short };
   }
 
   // Un sujet d'entraînement : énoncé, puis corrigé sur une nouvelle page.
@@ -495,6 +497,152 @@ const MBPDF = (function () {
     }, `MON-BAC_Objectif-2027_${slug(r.serie)}_${slug(r.subject)}.pdf`, { title: `${name} · Objectif BAC 2027`, subject: r.summary, short: name });
   }
 
+  // ---------- visionneuse (v58) ----------
+  // Lit les instructions de dessin écrites par Doc (rg, RG, w, re, f, S, m, l, BT, Tf, Td, Tj, ET) et les dessine sur un canvas :
+  // l'élève voit exactement le contenu du PDF, sans quitter le site, sur téléphone comme sur ordinateur.
+  let viewFontsPromise = null;
+  function viewLoadFonts(F) {
+    if (!viewFontsPromise) {
+      const mk = (font, fam) => {
+        font.rev = new Map(); font.revW = new Map();
+        font.map.forEach((v, cp) => { if (!font.rev.has(v[0])) { font.rev.set(v[0], cp); font.revW.set(v[0], v[1]); } });
+        return new FontFace(fam, font.raw.slice()).load().then(ff => { document.fonts.add(ff); });
+      };
+      viewFontsPromise = Promise.all([mk(F.reg, "MBPdfReg"), mk(F.bold, "MBPdfBold")]).catch(e => { viewFontsPromise = null; throw e; });
+    }
+    return viewFontsPromise;
+  }
+  const cssRgb = a => `rgb(${a.map(v => Math.round(Math.max(0, Math.min(1, +v)) * 255)).join(",")})`;
+  function drawPage(ctx, ops, F, k) {
+    const toks = ops.join("\n").split(/\s+/).filter(Boolean), st = [];
+    const take = n => st.splice(st.length - n, n);
+    let fill = "#000", stroke = "#000", lw = 1, res = "F1", size = 10, tx = 0, ty = 0, rect = null, path = null;
+    for (const t of toks) {
+      switch (t) {
+        case "rg": fill = cssRgb(take(3)); break;
+        case "RG": stroke = cssRgb(take(3)); break;
+        case "w": lw = +take(1)[0]; break;
+        case "re": rect = take(4).map(Number); path = null; break;
+        case "m": path = [take(2).map(Number)]; rect = null; break;
+        case "l": if (path) path.push(take(2).map(Number)); else take(2); break;
+        case "f":
+          if (rect) { ctx.fillStyle = fill; ctx.fillRect(rect[0] * k, (H - rect[1] - rect[3]) * k, rect[2] * k, rect[3] * k); }
+          rect = null; break;
+        case "S":
+          ctx.strokeStyle = stroke; ctx.lineWidth = Math.max(0.5, lw * k);
+          if (rect) ctx.strokeRect(rect[0] * k, (H - rect[1] - rect[3]) * k, rect[2] * k, rect[3] * k);
+          else if (path && path.length > 1) { ctx.beginPath(); path.forEach((q, i) => ctx[i ? "lineTo" : "moveTo"](q[0] * k, (H - q[1]) * k)); ctx.stroke(); }
+          rect = null; path = null; break;
+        case "BT": st.length = 0; break;
+        case "Tf": { const a = take(2); res = String(a[0]).slice(1); size = +a[1]; break; }
+        case "Td": { const a = take(2); tx = +a[0]; ty = +a[1]; break; }
+        case "Tj": {
+          const hex = String(take(1)[0]).replace(/[<>]/g, ""), font = res === "F2" ? F.bold : F.reg;
+          ctx.font = `${size * k}px ${res === "F2" ? "MBPdfBold" : "MBPdfReg"}`; ctx.fillStyle = fill; ctx.textBaseline = "alphabetic";
+          let x = tx;
+          for (let i = 0; i + 4 <= hex.length; i += 4) {
+            const gid = parseInt(hex.substr(i, 4), 16), cp = font.rev.get(gid);
+            if (cp != null && cp > 0x20) ctx.fillText(String.fromCodePoint(cp), x * k, (H - ty) * k);
+            x += (font.revW.get(gid) || 0) * size / 1000;
+          }
+          break;
+        }
+        case "ET": break;
+        default: st.push(t);
+      }
+    }
+  }
+  let viewer = null;
+  async function view(res, opt) {
+    if (viewer) viewer.close();
+    opt = opt || {};
+    const title = opt.title || res.title || "PDF";
+    const prevFocus = opt.returnTo || document.activeElement;
+    const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+    const btn = (cls, txt, label) => { const e = el("button", cls, txt); e.type = "button"; if (label) e.setAttribute("aria-label", label); return e; };
+    const ov = el("div", "mbv"); ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", title);
+    const bar = el("div", "mbv-bar"), close = btn("mbv-close", "✕ Fermer", "Fermer l'aperçu"), tt = el("span", "mbv-title", title);
+    const tools = el("div", "mbv-tools"), zo = btn("mbv-zo", "−", "Réduire la taille"), zl = el("span", "mbv-z", "100 %"), zi = btn("mbv-zi", "+", "Agrandir la taille"), save = btn("mbv-save", "Télécharger", "Télécharger le PDF");
+    tools.append(zo, zl, zi, save); bar.append(close, tt, tools);
+    const body = el("div", "mbv-body"), wrap = el("div", "mbv-pages"), msg = el("p", "mbv-msg", "Préparation de l'aperçu…");
+    body.append(wrap); ov.append(bar, body, msg);
+    document.body.appendChild(ov); document.documentElement.classList.add("mbv-lock");
+    let pushed = false, closed = false, raf = 0, zoom = 1;
+    const ZOOMS = [0.75, 1, 1.5, 2, 3];
+    const pgs = res.ops.map((ops, i) => { const d = el("div", "mbv-pg"), c = document.createElement("canvas"); c.setAttribute("role", "img"); c.setAttribute("aria-label", `Page ${i + 1} sur ${res.ops.length}`); d.appendChild(c); wrap.appendChild(d); return { d, c, ops, key: "" }; });
+    const onPop = () => { if (pushed) { pushed = false; shut(); } };
+    const onKey = e => {
+      if (e.key === "Escape") { e.preventDefault(); close.click(); return; }
+      if (e.key === "Tab") {
+        const f = Array.from(ov.querySelectorAll("button")).filter(x => !x.disabled); if (!f.length) return;
+        const i = f.indexOf(document.activeElement);
+        if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
+        else if (!e.shiftKey && (i === f.length - 1 || i < 0)) { e.preventDefault(); f[0].focus(); }
+      }
+    };
+    function shut() {
+      if (closed) return; closed = true;
+      document.removeEventListener("keydown", onKey, true); window.removeEventListener("popstate", onPop); window.removeEventListener("resize", sched);
+      if (raf) cancelAnimationFrame(raf);
+      pgs.forEach(p => { p.c.width = 1; p.c.height = 1; });
+      ov.remove(); document.documentElement.classList.remove("mbv-lock");
+      if (viewer && viewer.ov === ov) viewer = null;
+      try { if (prevFocus && prevFocus.focus && document.contains(prevFocus)) prevFocus.focus(); } catch (e) { /* rien */ }
+    }
+    function closeAll() {
+      const wasPushed = pushed; pushed = false; shut();
+      if (wasPushed) { try { history.back(); } catch (e) { /* rien */ } }
+    }
+    const baseW = () => Math.max(220, Math.min(body.clientWidth - 16, 860));
+    function layout() {
+      const w = Math.round(baseW() * zoom), h = Math.round(w * H / W);
+      pgs.forEach(p => { p.d.style.width = w + "px"; p.d.style.height = h + "px"; p.key = ""; });
+      zl.textContent = Math.round(zoom * 100) + " %"; zo.disabled = zoom <= ZOOMS[0]; zi.disabled = zoom >= ZOOMS[ZOOMS.length - 1];
+    }
+    function paint(p) {
+      const cssW = p.d.clientWidth; if (!cssW) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      const pxW = Math.min(Math.round(cssW * dpr), 1960), key = String(pxW);
+      if (p.key === key) return;
+      p.key = key; p.c.width = pxW; p.c.height = Math.round(pxW * H / W);
+      const ctx = p.c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, p.c.width, p.c.height);
+      drawPage(ctx, p.ops, res.F, pxW / W);
+    }
+    function update() {
+      const br = body.getBoundingClientRect(), lo = br.top - br.height, hi = br.bottom + br.height;
+      pgs.forEach(p => {
+        const r = p.d.getBoundingClientRect();
+        if (r.bottom > lo && r.top < hi) paint(p);
+        else if (p.key) { p.key = ""; p.c.width = 1; p.c.height = 1; }
+      });
+    }
+    function sched() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (!closed) update(); }); }
+    function setZoom(z) {
+      const fy = (body.scrollTop + body.clientHeight / 2) / Math.max(1, body.scrollHeight), fx = (body.scrollLeft + body.clientWidth / 2) / Math.max(1, body.scrollWidth);
+      zoom = z; layout();
+      body.scrollTop = fy * body.scrollHeight - body.clientHeight / 2; body.scrollLeft = fx * body.scrollWidth - body.clientWidth / 2;
+      sched();
+    }
+    zo.addEventListener("click", () => { const i = ZOOMS.indexOf(zoom); if (i > 0) setZoom(ZOOMS[i - 1]); });
+    zi.addEventListener("click", () => { const i = ZOOMS.indexOf(zoom); if (i < ZOOMS.length - 1) setZoom(ZOOMS[i + 1]); });
+    close.addEventListener("click", closeAll);
+    save.addEventListener("click", () => { save.textContent = "Téléchargé ✓"; (opt.onSave || (() => MBPDF.save(res)))(); setTimeout(() => { if (!closed) save.textContent = "Télécharger"; }, 2200); });
+    body.addEventListener("scroll", sched, { passive: true }); window.addEventListener("resize", () => { if (!closed) { layout(); sched(); } });
+    document.addEventListener("keydown", onKey, true); window.addEventListener("popstate", onPop);
+    try { history.pushState({ mbpdf: 1 }, "", location.href); pushed = true; } catch (e) { pushed = false; }
+    viewer = { ov, close: closeAll };
+    close.focus();
+    try {
+      await viewLoadFonts(res.F);
+      if (closed) return viewer;
+      msg.remove(); layout(); update();
+    } catch (e) {
+      msg.textContent = "L'aperçu n'a pas pu s'afficher. Touche « Télécharger » pour avoir le PDF.";
+      msg.className = "mbv-msg err";
+    }
+    return { close: closeAll, ov };
+  }
+
   // Enregistre le fichier sur l'appareil (téléchargement ; à défaut, ouverture dans un nouvel onglet).
   function save(res) {
     const url = URL.createObjectURL(res.blob);
@@ -506,5 +654,5 @@ const MBPDF = (function () {
     setTimeout(() => URL.revokeObjectURL(url), 120000);
   }
 
-  return { sujetPdf, matierePdf, save, loadFonts, _parseRich: parseRich, _wrap: wrap };
+  return { sujetPdf, matierePdf, save, view, loadFonts, _parseRich: parseRich, _wrap: wrap };
 })();

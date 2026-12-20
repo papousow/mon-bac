@@ -156,9 +156,10 @@ function bac27Rich(text) {
   return out.join("");
 }
 
-// ---------- v57 : PDF ----------
+// ---------- v57 : PDF, v58 : aperçu dans le site ----------
 function bac27PdfButton(kind, id, label, hint) {
-  return `<div class="b27-pdf-row"><button type="button" class="btn-outline-sm b27-pdf" data-kind="${esc(kind)}" data-id="${esc(id)}" data-label="${esc(label)}" onclick="bac27Pdf(this)"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg><span>${esc(label)}</span></button><small>${esc(hint)}</small></div>`;
+  const data = `data-kind="${esc(kind)}" data-id="${esc(id)}"`;
+  return `<div class="b27-pdf-row"><div class="b27-pdf-btns"><button type="button" class="btn-primary-sm b27-view" ${data} data-label="Voir le PDF" onclick="bac27PdfView(this)"><svg class="ico" aria-hidden="true"><use href="#i-eye"/></svg><span>Voir le PDF</span></button><button type="button" class="btn-outline-sm b27-pdf" ${data} data-label="${esc(label)}" onclick="bac27Pdf(this)"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg><span>${esc(label)}</span></button></div><small>${esc(hint)}</small></div>`;
 }
 let BAC27_PDF_LIB = null;
 function bac27LoadPdfLib() {
@@ -166,7 +167,7 @@ function bac27LoadPdfLib() {
   if (!BAC27_PDF_LIB) {
     BAC27_PDF_LIB = new Promise((resolve, reject) => {
       const sc = document.createElement("script");
-      sc.src = "bac2027-pdf.js?v=57";
+      sc.src = "bac2027-pdf.js?v=58";
       sc.onload = () => resolve();
       sc.onerror = () => { BAC27_PDF_LIB = null; reject(new Error("bac2027-pdf.js")); };
       document.head.appendChild(sc);
@@ -177,6 +178,39 @@ function bac27LoadPdfLib() {
 // Le PDF reprend exactement ce que le serveur a renvoyé à cet élève : sans Pass, seulement les exemples gratuits.
 // Si la préparation a pris du temps (première fois : polices à charger), le téléphone peut refuser un téléchargement lancé « tout seul » :
 // le bouton passe alors à « PDF prêt » et c'est le toucher suivant qui enregistre le fichier.
+// Fabrique le PDF d'une matière ou d'un sujet à partir de ce que le serveur a déjà renvoyé à cet élève.
+async function bac27PdfJob(kind, id) {
+  await bac27LoadPdfLib();
+  if (kind === "sujet") {
+    const s = BAC27.sujets.find(x => String(x.id) === id);
+    const r = s && BAC27.reports.find(x => x.id === s.rapport_id);
+    if (!s || !r) throw new Error("sujet introuvable");
+    return MBPDF.sujetPdf("", r, s);
+  }
+  const r = BAC27.reports.find(x => x.id === id);
+  if (!r) throw new Error("matière introuvable");
+  const chaps = BAC27.chapters.filter(c => c.rapport_id === r.id).sort((a, b) => a.rang - b.rang);
+  const sujs = BAC27.sujets.filter(x => x.rapport_id === r.id).sort((a, b) => a.rang - b.rang);
+  const access = bac27HasAccess();
+  return MBPDF.matierePdf("", r, chaps, sujs, access ? 0 : Math.max(0, (r.nb_chapitres || 0) - chaps.length), access ? 0 : Math.max(0, (r.nb_probables || 0) - sujs.length));
+}
+// « Voir le PDF » : le même contenu s'affiche dans le site (plein écran, zoom, Télécharger, Fermer), sans lecteur PDF du navigateur.
+async function bac27PdfView(btn) {
+  if (btn.disabled) return;
+  const label = btn.dataset.label, span = btn.querySelector("span");
+  const say = t => { if (span) span.textContent = t; };
+  btn.disabled = true; btn.classList.remove("err");
+  say("Ouverture…");
+  try {
+    const job = await bac27PdfJob(btn.dataset.kind, btn.dataset.id);
+    await MBPDF.view(job, { title: job.short || job.title, returnTo: btn });
+    say(label); btn.disabled = false;
+  } catch (e) {
+    btn.classList.add("err");
+    say("Aperçu impossible. Touche pour réessayer.");
+    btn.disabled = false;
+  }
+}
 async function bac27Pdf(btn) {
   const label = btn.dataset.label, span = btn.querySelector("span");
   const say = t => { if (span) span.textContent = t; };
@@ -187,21 +221,7 @@ async function bac27Pdf(btn) {
   btn.disabled = true; btn.classList.remove("err");
   say("Préparation du PDF…");
   try {
-    await bac27LoadPdfLib();
-    let job;
-    if (btn.dataset.kind === "sujet") {
-      const s = BAC27.sujets.find(x => String(x.id) === btn.dataset.id);
-      const r = s && BAC27.reports.find(x => x.id === s.rapport_id);
-      if (!s || !r) throw new Error("sujet introuvable");
-      job = await MBPDF.sujetPdf("", r, s);
-    } else {
-      const r = BAC27.reports.find(x => x.id === btn.dataset.id);
-      if (!r) throw new Error("matière introuvable");
-      const chaps = BAC27.chapters.filter(c => c.rapport_id === r.id).sort((a, b) => a.rang - b.rang);
-      const sujs = BAC27.sujets.filter(x => x.rapport_id === r.id).sort((a, b) => a.rang - b.rang);
-      const access = bac27HasAccess();
-      job = await MBPDF.matierePdf("", r, chaps, sujs, access ? 0 : Math.max(0, (r.nb_chapitres || 0) - chaps.length), access ? 0 : Math.max(0, (r.nb_probables || 0) - sujs.length));
-    }
+    const job = await bac27PdfJob(btn.dataset.kind, btn.dataset.id);
     if (performance.now() - t0 > 900) {
       btn._pdf = job; btn.disabled = false; btn.classList.add("ready");
       say("PDF prêt : touche pour l'enregistrer");
