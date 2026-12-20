@@ -237,6 +237,27 @@ async function bac27Pdf(btn) {
   }
 }
 
+// v59 : en ouvrant un sujet, l'élève choisit : PDF dans le site, énoncé lu ici (en bas), ou téléchargement.
+function bac27SujetChoice(s) {
+  const data = `data-kind="sujet" data-id="${esc(s.id)}"`;
+  return `<div class="b27-choice" role="group" aria-label="Comment veux-tu voir ce sujet ?">
+    <p class="b27-choice-q">Comment veux-tu voir ce sujet ?</p>
+    <div class="b27-choice-btns">
+      <button type="button" class="btn-primary-sm b27-view" ${data} data-label="Ouvrir en PDF" onclick="bac27PdfView(this)"><svg class="ico" aria-hidden="true"><use href="#i-eye"/></svg><span>Ouvrir en PDF</span></button>
+      <button type="button" class="btn-outline-sm b27-read" aria-expanded="false" onclick="bac27Read(this)"><svg class="ico" aria-hidden="true"><use href="#i-book-open"/></svg><span>Voir l'énoncé ici</span></button>
+      <button type="button" class="btn-outline-sm b27-pdf" ${data} data-label="Télécharger ce sujet en PDF" onclick="bac27Pdf(this)"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg><span>Télécharger ce sujet en PDF</span></button>
+    </div>
+    <small>Le PDF contient l'énoncé et le corrigé.</small>
+  </div>`;
+}
+function bac27Read(btn) {
+  const body = btn.closest(".b27-suj-body"), box = body && body.querySelector(".b27-text");
+  if (!box) return;
+  const show = box.hidden;
+  box.hidden = !show;
+  btn.setAttribute("aria-expanded", show ? "true" : "false");
+  const sp = btn.querySelector("span"); if (sp) sp.textContent = show ? "Masquer l'énoncé" : "Voir l'énoncé ici";
+}
 function bac27SujetHtml(s, open) {
   const probable = s.genre === "probable";
   const meta = [s.duree, s.coef ? `coefficient ${s.coef}` : ""].filter(Boolean).join(" · ");
@@ -251,12 +272,14 @@ function bac27SujetHtml(s, open) {
       <span class="b27-prio b27-genre">${probable ? "Sujet probable" : "Sujet type"}</span>
     </summary>
     <div class="b27-suj-body">
-      ${bac27PdfButton("sujet", s.id, "Télécharger ce sujet en PDF", "énoncé et corrigé")}
-      <div class="b27-rich">${bac27Rich(s.enonce)}</div>
-      <details class="b27-corr">
-        <summary>Voir le corrigé</summary>
-        <div class="b27-rich">${bac27Rich(s.corrige)}</div>
-      </details>
+      ${bac27SujetChoice(s)}
+      <div class="b27-text" hidden>
+        <div class="b27-rich">${bac27Rich(s.enonce)}</div>
+        <details class="b27-corr">
+          <summary>Voir le corrigé</summary>
+          <div class="b27-rich">${bac27Rich(s.corrige)}</div>
+        </details>
+      </div>
     </div>
   </details>`;
 }
