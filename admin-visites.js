@@ -21,6 +21,13 @@ function visitesNomSource(s) {
   if (s === "via-chaine") return "Chaîne WhatsApp MON BAC";
   if (s === "via-statut") return "Statut WhatsApp";
   if (s === "via-facebook") return "Facebook (publication ou publicité)";
+  // v61 : les trois pubs Facebook de la campagne du 21 décembre 2026
+  if (s === "via-fb-sujets") return "Facebook, pub A « Sujets et corrigés gratuits »";
+  if (s === "via-fb-methode") return "Facebook, pub B « Comme le jour J »";
+  if (s === "via-fb-tseco") return "Facebook, pub C « TSECO, Objectif BAC 2027 »";
+  if (s === "via-fb-test") return "Facebook, test du propriétaire";
+  if (s === "via-copie") return "Lien copié depuis un navigateur intégré (Facebook, Instagram…)";
+  if (/^via-fb-/.test(s)) return "Facebook : " + s.slice(7);
   if (/^via-/.test(s)) return "Lien suivi : " + s.slice(4);
   if (/(^|\.)google\./.test(s)) return "Google";
   if (/(^|\.)(facebook\.com|fb\.com|m\.facebook\.com|l\.facebook\.com|lm\.facebook\.com)$/.test(s)) return "Facebook";

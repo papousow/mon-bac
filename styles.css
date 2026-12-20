@@ -2836,3 +2836,39 @@ html.mbv-lock, html.mbv-lock body { overflow: hidden; }
 @media (min-width: 901px) {
   .drawer-share { display: none; }
 }
+
+/* ==================== v61 : navigateur intégré (Facebook, Instagram, TikTok…) ==================== */
+/* Google refuse la connexion dans ces navigateurs : message à la place du bouton Google. */
+.inapp-note {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.85rem 0.95rem;
+  margin-bottom: 1rem;
+  border-radius: var(--radius-md);
+  background: rgba(var(--gold400-rgb), 0.14);
+  border: 1.5px solid rgba(var(--gold400-rgb), 0.6);
+  color: var(--ink-900);
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+.inapp-note strong { font-weight: 800; }
+.inapp-copy {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0.55rem 0.95rem;
+  border-radius: 10px;
+  border: 1.5px solid var(--gold-600);
+  background: var(--surface);
+  color: var(--ink-900);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.inapp-note small {
+  font-size: 0.82rem;
+  font-weight: 600;
+  user-select: all;
+  -webkit-user-select: all;
+  overflow-wrap: anywhere;
+}

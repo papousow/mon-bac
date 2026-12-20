@@ -641,6 +641,49 @@ function sbB64Url(bytes) {
 }
 // Google refuse la connexion dans les navigateurs intégrés à une application (Facebook, Instagram, TikTok…).
 function sbInAppBrowser() { return /FBAN|FBAV|FB_IAB|FBIOS|Instagram|TikTok|musical_ly|Bytedance|Snapchat|MicroMessenger|; wv\)/i.test(navigator.userAgent || ""); }
+// v61 : nom de l'application qui a ouvert le lien (pour le message). Vide si on ne le sait pas.
+function sbInAppName() {
+  const ua = navigator.userAgent || "";
+  if (/Instagram/i.test(ua)) return "Instagram";
+  if (/FBAN|FBAV|FB_IAB|FBIOS/i.test(ua)) return "Facebook";
+  if (/TikTok|musical_ly|Bytedance/i.test(ua)) return "TikTok";
+  if (/Snapchat/i.test(ua)) return "Snapchat";
+  if (/MicroMessenger/i.test(ua)) return "WeChat";
+  return "";
+}
+// v61 : dans ces navigateurs, Google refuse la connexion. Au lieu d'un bouton qui échoue, on explique tout de suite
+// et on propose de copier le lien pour l'ouvrir dans Chrome ou Safari ; l'inscription par e-mail est juste en dessous.
+function sbShowInAppNote(btn) {
+  if (!btn || document.getElementById("inapp-note")) return;
+  const note = document.createElement("div");
+  note.id = "inapp-note";
+  note.className = "inapp-note";
+  note.setAttribute("role", "note");
+  const title = document.createElement("strong");
+  title.textContent = "Tu ouvres MON BAC depuis " + (sbInAppName() || "une application") + ".";
+  const txt = document.createElement("span");
+  txt.textContent = "Google n'accepte pas la connexion ici. Inscris-toi avec ton e-mail juste en dessous : c'est gratuit.";
+  const copy = document.createElement("button");
+  copy.type = "button";
+  copy.id = "inapp-copy";
+  copy.className = "inapp-copy";
+  copy.textContent = "Copier le lien (pour Chrome ou Safari)";
+  const done = document.createElement("small");
+  done.id = "inapp-copied";
+  done.className = "hidden";
+  done.setAttribute("role", "status");
+  const url = location.origin + "/?via=copie";
+  copy.addEventListener("click", async () => {
+    const ok = typeof partageCopier === "function" ? await partageCopier(url) : false;
+    done.textContent = ok ? "Lien copié. Ouvre Chrome ou Safari et colle-le dans la barre d'adresse." : "Copie ce lien à la main : " + url;
+    done.classList.remove("hidden");
+  });
+  note.append(title, txt, copy, done);
+  btn.insertAdjacentElement("afterend", note);
+  btn.classList.add("hidden");
+  const d = document.querySelector(".auth-divider");
+  if (d) d.classList.add("hidden");
+}
 function sbGoogleVerifier(clear) {
   let v = "";
   try { v = localStorage.getItem(SB_GOOGLE_KEY) || sessionStorage.getItem(SB_GOOGLE_KEY) || ""; } catch (e) { /* stockage bloqué */ }
@@ -777,6 +820,7 @@ function sbApplyUi() {
     google.replaceWith(fresh);
     fresh.addEventListener("click", sbGoogleStart);
     ["pointerenter", "touchstart", "focus"].forEach(ev => fresh.addEventListener(ev, sbGoogleWarm, { passive: true, once: true }));
+    if (sbInAppBrowser()) sbShowInAppNote(fresh);
   } else if (google) { google.classList.add("hidden"); const d = document.querySelector(".auth-divider"); if (d) d.classList.add("hidden"); }
   const lab = (id, text, ph) => {
     const el = $(id); if (!el) return;
