@@ -66,7 +66,11 @@
       topbar.classList.toggle("is-scrolled", y > 12);
       // En-tête : caché en descendant, visible dès qu'on remonte, toujours visible en haut de page ou menu ouvert.
       var dy = y - lastY;
-      var keep = y < 80 || document.body.classList.contains("drawer-open") || topbar.contains(document.activeElement);
+      // v54 : l'en-tête ne reste fixé que si le focus CLAVIER est dedans (saisie, navigation au clavier). Un simple clic ou toucher
+      // sur le menu laisse le focus dans la barre : avant, cela la gardait affichée pour toujours.
+      var af = document.activeElement, kbd = false;
+      if (af && af !== document.body && topbar.contains(af)) { try { kbd = af.matches(":focus-visible"); } catch (e) { kbd = false; } }
+      var keep = y < 80 || document.body.classList.contains("drawer-open") || kbd;
       if (keep || dy < -6) topbar.classList.remove("is-hidden");
       else if (dy > 6 && y > 140) topbar.classList.add("is-hidden");
       if (Math.abs(dy) > 6 || keep) lastY = y;
