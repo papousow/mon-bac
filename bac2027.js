@@ -1,8 +1,9 @@
-// ==================== OBJECTIF BAC 2027 (v51) ====================
+// ==================== OBJECTIF BAC 2027 (v51, sujets d'entraînement v55) ====================
 // Un rapport par série et par matière : les chapitres qui reviennent le plus dans les sujets du Bac déjà passés.
 // C'est un comptage des sujets passés, pas une prédiction. Le serveur décide de ce que chacun voit :
-// tout inscrit voit le chapitre échantillon ; les autres chapitres demandent un Pass payé ou accordé par l'admin.
-const BAC27 = { reports: [], chapters: [], loaded: false, failed: false, loading: null };
+// tout inscrit voit le chapitre et le sujet d'entraînement échantillons ; les autres demandent un Pass payé ou accordé par l'admin.
+// v55 : en plus du comptage, chaque rapport peut avoir des sujets d'entraînement (énoncé + corrigé) construits par MON BAC.
+const BAC27 = { reports: [], chapters: [], sujets: [], loaded: false, failed: false, loading: null };
 
 const BAC27_PRIO = {
   prioritaire: { label: "À réviser en priorité", cls: "p1" },
@@ -12,7 +13,7 @@ const BAC27_PRIO = {
 };
 
 function bac27Reset() {
-  BAC27.reports = []; BAC27.chapters = []; BAC27.loaded = false; BAC27.failed = false; BAC27.loading = null;
+  BAC27.reports = []; BAC27.chapters = []; BAC27.sujets = []; BAC27.loaded = false; BAC27.failed = false; BAC27.loading = null;
 }
 function bac27HasAccess() {
   return !!(currentUser && (currentUser.hasPass || currentUser.isAdmin));
@@ -26,11 +27,14 @@ function sbStartBac27() {
   const sess = SB.session;
   const p = Promise.all([
     sbGetAll("bac2027", "select=*&order=sort,id"),
-    sbGetAll("bac2027_chapitres", "select=*&order=rapport_id,rang")
-  ]).then(([reports, chapters]) => {
+    sbGetAll("bac2027_chapitres", "select=*&order=rapport_id,rang"),
+    // si la table des sujets n'est pas encore là, la rubrique reste utilisable (sans les sujets d'entraînement)
+    sbGetAll("bac2027_sujets", "select=*&order=rapport_id,rang").catch(() => [])
+  ]).then(([reports, chapters, sujets]) => {
     if (SB.session !== sess) return; // déconnexion pendant le chargement
     BAC27.reports = reports;
     BAC27.chapters = chapters;
+    BAC27.sujets = sujets || [];
     BAC27.loaded = true;
   }).catch(() => {
     if (SB.session === sess) BAC27.failed = true;
@@ -107,12 +111,70 @@ function bac27ChapterHtml(r, c, open) {
   </details>`;
 }
 
-function bac27LockHtml(hidden) {
+function bac27LockHtml(hidden, kind) {
+  const sujets = kind === "sujet";
+  const word = sujets ? "sujet" : "chapitre";
   return `<div class="b27-lock">
-    <strong>🔒 ${hidden} autre${hidden > 1 ? "s" : ""} chapitre${hidden > 1 ? "s" : ""}</strong>
-    <p>Le classement complet, ce que demande chaque sujet et ce qu'il faut retenir, chapitre par chapitre.</p>
+    <strong>🔒 ${hidden} autre${hidden > 1 ? "s" : ""} ${word}${hidden > 1 ? "s" : ""}${sujets ? " d'entraînement" : ""}</strong>
+    <p>${sujets ? "L'énoncé complet et le corrigé détaillé de chaque sujet d'entraînement." : "Le classement complet, ce que demande chaque sujet et ce qu'il faut retenir, chapitre par chapitre."}</p>
     <button type="button" class="btn-gold-sm" onclick="openModal('payment-modal')"><svg class="ico" aria-hidden="true"><use href="#i-crown"/></svg>Ouvrir avec le Pass Annuel · 1 000 FCFA</button>
   </div>`;
+}
+
+// Texte riche des sujets : le texte est d'abord protégé (esc), puis on ajoute seulement nos propres balises.
+// Mini-balisage : « ## titre », « - puce », lignes « | a | b | » (tableau, la 2e ligne « |---| » est ignorée), « **gras** », ligne vide = nouveau paragraphe.
+function bac27Inline(t) { return esc(t).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>"); }
+function bac27Rich(text) {
+  const lines = String(text || "").replace(/\r/g, "").split("\n");
+  const out = [];
+  let para = [], list = [], table = [];
+  const flushPara = () => { if (para.length) { out.push(`<p>${para.map(bac27Inline).join("<br>")}</p>`); para = []; } };
+  const flushList = () => { if (list.length) { out.push(`<ul>${list.map(l => `<li>${bac27Inline(l)}</li>`).join("")}</ul>`); list = []; } };
+  const flushTable = () => {
+    if (!table.length) return;
+    const rows = table.map(l => l.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(c => c.trim()));
+    const body = rows.filter((r, i) => !(i === 1 && r.every(c => /^:?-{2,}:?$/.test(c))));
+    const isNum = c => /^[−-]?[\d\u00a0 ]+([,.]\d+)?(\u00a0?(F|%|‰))?$/.test(c);
+    const cell = (tag, c) => `<${tag}${tag === "td" && c && isNum(c) ? ' class="num"' : ""}>${bac27Inline(c)}</${tag}>`;
+    const html = body.map((r, i) => `<tr>${r.map(c => cell(i === 0 ? "th" : "td", c)).join("")}</tr>`).join("");
+    out.push(`<div class="b27-tablewrap" tabindex="0" role="region" aria-label="Tableau"><table>${html}</table></div>`);
+    table = [];
+  };
+  lines.forEach(raw => {
+    const line = raw.replace(/\s+$/, "");
+    if (/^\|/.test(line)) { flushPara(); flushList(); table.push(line); return; }
+    flushTable();
+    if (/^- /.test(line)) { flushPara(); list.push(line.slice(2)); return; }
+    flushList();
+    if (/^## /.test(line)) { flushPara(); out.push(`<h5>${bac27Inline(line.slice(3))}</h5>`); return; }
+    if (!line.trim()) { flushPara(); return; }
+    para.push(line);
+  });
+  flushPara(); flushList(); flushTable();
+  return out.join("");
+}
+
+function bac27SujetHtml(s, open) {
+  const probable = s.genre === "probable";
+  const meta = [s.duree, s.coef ? `coefficient ${s.coef}` : ""].filter(Boolean).join(" · ");
+  return `<details class="b27-chap b27-suj ${probable ? "probable" : "type"}" ${open ? "open" : ""}>
+    <summary>
+      <span class="b27-rank" aria-hidden="true">${esc(s.rang)}</span>
+      <span class="b27-chap-main">
+        <strong>${esc(s.titre)}</strong>
+        <span class="b27-freq">${esc(meta)}</span>
+        <span class="b27-freq">${esc(s.themes)}</span>
+      </span>
+      <span class="b27-prio b27-genre">${probable ? "Sujet probable" : "Sujet type"}</span>
+    </summary>
+    <div class="b27-suj-body">
+      <div class="b27-rich">${bac27Rich(s.enonce)}</div>
+      <details class="b27-corr">
+        <summary>Voir le corrigé</summary>
+        <div class="b27-rich">${bac27Rich(s.corrige)}</div>
+      </details>
+    </div>
+  </details>`;
 }
 
 function bac27ReportHtml(r) {
@@ -122,19 +184,29 @@ function bac27ReportHtml(r) {
   const first = chaps.length ? chaps[0].rang : null;
   const body = chaps.map(c => bac27ChapterHtml(r, c, !access && c.rang === first)).join("")
     + (hidden > 0 && !access ? bac27LockHtml(hidden) : "");
+  const sujs = BAC27.sujets.filter(x => x.rapport_id === r.id).sort((a, b) => a.rang - b.rang);
+  const hiddenSuj = Math.max(0, (r.nb_probables || 0) - sujs.length);
+  const firstSuj = sujs.length ? sujs[0].rang : null;
+  const sujBody = sujs.length || hiddenSuj
+    ? `<h4 class="b27-sec">Sujets d'entraînement</h4><div class="b27-list">${sujs.map(x => bac27SujetHtml(x, !access && x.rang === firstSuj)).join("")}${hiddenSuj > 0 && !access ? bac27LockHtml(hiddenSuj, "sujet") : ""}</div>`
+    : "";
+  const counted = (r.nb_sujets || 0) > 0;
   const mine = currentUser && r.serie === currentUser.serie;
   return `<section class="b27-report" aria-label="${esc(bac27ReportName(r))}">
     <div class="b27-report-head">
       <h3>${esc(bac27ReportName(r))}${mine ? ` <span class="b27-mine">ta série</span>` : ""}</h3>
       <p>${esc(r.summary)}</p>
-      <ul class="b27-facts">
+      ${counted ? `<ul class="b27-facts">
         <li><strong>${esc(r.nb_sujets)}</strong>sujets lus</li>
         <li><strong>${esc(r.nb_recents)}</strong>sujets récents</li>
         <li><strong>${esc(r.nb_chapitres)}</strong>chapitres classés</li>
       </ul>
-      <p class="b27-periods">Sujets lus : ${esc(r.periode)}. Sujets récents : ${esc(r.periode_recente)}.</p>
+      <p class="b27-periods">Sujets lus : ${esc(r.periode)}. Sujets récents : ${esc(r.periode_recente)}.</p>` : `<ul class="b27-facts one">
+        <li><strong>${esc(r.nb_probables || 0)}</strong>sujets d'entraînement avec corrigé</li>
+      </ul>`}
     </div>
-    <div class="b27-list">${body || `<p class="link-note">Les chapitres arrivent bientôt.</p>`}</div>
+    ${counted || chaps.length ? `<div class="b27-list">${body || `<p class="link-note">Les chapitres arrivent bientôt.</p>`}</div>` : ""}
+    ${sujBody}
     <p class="b27-note">${esc(r.note)}</p>
   </section>`;
 }
