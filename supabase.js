@@ -374,6 +374,7 @@ async function sbSignOut() {
   sbUrlCache.clear();
   allAnnales = []; allExercises = []; allStudents = []; allTransactions = []; SB.messages = [];
   SB.solPromise = null; SB.solPending = false; SB.solFailed = false;
+  if (typeof bac27Reset === "function") bac27Reset();
   sbStopAdminWatch();
   sbStopHeartbeat();
   if (s) { try { await sbRaw("/auth/v1/logout", { method: "POST", token: s.access_token }); } catch (e) { /* déjà déconnecté */ } }
@@ -405,12 +406,13 @@ function sbStopHeartbeat() { clearInterval(SB.hbTimer); SB.hbTimer = null; }
 const SB_DELETED_MSG = "Ce compte a été supprimé par l'administration MON BAC. Tu peux créer un nouveau compte avec la même adresse e-mail.";
 async function sbLoadMe() {
   const uid = SB.session.user.id;
-  // Le serveur décide seul si le Pass est actif (son horloge, pas celle du téléphone).
+  // v51 : les sujets et les corrigés sont gratuits pour tout inscrit. Le Pass Annuel ouvre « Objectif BAC 2027 ».
+  // Le serveur décide seul si le Pass payé est actif (son horloge, pas celle du téléphone).
   const [prof, roles, active, last, susp, pend] = await Promise.all([
     sbGet("profiles", `select=*&id=eq.${uid}`),
     sbGet("user_roles", `select=role&user_id=eq.${uid}`),
-    sbApi("/rest/v1/rpc/has_active_pass", { method: "POST", body: {} }),
-    sbGet("passes", `select=ends_at,source&user_id=eq.${uid}&order=ends_at.desc`),
+    sbApi("/rest/v1/rpc/has_paid_pass", { method: "POST", body: {} }),
+    sbGet("passes", `select=ends_at,source&user_id=eq.${uid}&source=neq.essai&order=ends_at.desc`),
     sbGet("suspensions", `select=user_id&user_id=eq.${uid}`),
     sbGet("payments", `select=id&user_id=eq.${uid}&status=eq.pending&limit=1`)
   ]);
@@ -420,9 +422,6 @@ async function sbLoadMe() {
     profile: prof[0] || {},
     isAdmin,
     passUntil,
-    // Semaine gratuite : le Pass qui finit le plus tard est l'essai (un Pass payé finit toujours après).
-    passTrial: !!passUntil && last[0].source === "essai",
-    trialEnded: !passUntil && !isAdmin && last.some(r => r.source === "essai"),
     suspended: susp.length > 0,
     pending: pend.length > 0,
     // Profil absent : le compte a été supprimé par l'administration (le profil est créé en même temps que le compte).
@@ -442,8 +441,6 @@ function sbBuildUser(me) {
     school: p.school || "",
     hasPass: !!(me.isAdmin || me.passUntil),
     passUntil: me.passUntil || "",
-    passTrial: !!me.passTrial,
-    trialEnded: !!me.trialEnded,
     isAdmin: me.isAdmin,
     status: me.suspended ? "SUSPENDED" : "ACTIVE",
     termsVersion: p.terms_version || "",
@@ -540,11 +537,10 @@ async function sbLoadAdminData() {
   const admins = new Set(roles.map(r => r.user_id));
   const suspended = new Set(susp.map(s => s.user_id));
   const activePass = new Map();
-  const trialUsers = new Set();
   passes.forEach(p => {
     if (Date.parse(p.starts_at) > nowMs || Date.parse(p.ends_at) <= nowMs) return;
-    // La semaine gratuite n'est pas un Pass payé ni accordé : elle est comptée à part.
-    if (p.source === "essai") { trialUsers.add(p.user_id); return; }
+    // v51 : l'ancien essai gratuit n'existe plus ; seul un Pass payé ou accordé par l'admin compte.
+    if (p.source === "essai") return;
     if (!activePass.has(p.user_id)) activePass.set(p.user_id, p);
   });
   const lastPay = new Map();
@@ -558,7 +554,6 @@ async function sbLoadAdminData() {
       lastSeen: p.last_seen_at ? (Date.parse(p.last_seen_at) || 0) : 0,
       registeredAt: String(p.created_at || "").slice(0, 10),
       hasPass: !!ap,
-      onTrial: !ap && trialUsers.has(p.id),
       operator: lp && lp.operator ? lp.operator : (ap && ap.source === "admin" ? "Activation Admin" : "-"),
       status: suspended.has(p.id) ? "SUSPENDED" : "ACTIVE"
     };
@@ -597,9 +592,11 @@ async function sbEnterApp() {
     }
     currentUser = sbBuildUser(me);
     await catalogue;
-    // Élève : les corrigés arrivent en arrière-plan. Admin : tout est chargé avant le tableau de bord, en parallèle.
+    // v51 : les corrigés sont gratuits pour tout inscrit. Élève : ils arrivent en arrière-plan, avec « Objectif BAC 2027 ».
+    // Admin : tout est chargé avant le tableau de bord, en parallèle.
     if (me.isAdmin) await Promise.all([sbStartSolutions(), sbLoadAdminData()]);
-    else if (me.passUntil) sbStartSolutions();
+    else sbStartSolutions();
+    sbStartBac27();
   } catch (err) {
     if (err.authExpired) { showAuthAlert("Ta session a expiré. Reconnecte-toi."); err.handled = true; }
     throw err;
@@ -623,20 +620,14 @@ async function sbRefreshAccess(force) {
   if (me.deleted) { logoutUser(); showAuthAlert(SB_DELETED_MSG); return; }
   if (me.suspended) { logoutUser(); showAuthAlert("Ce compte a été suspendu par l'administration MON BAC."); return; }
   const had = !!currentUser.hasPass;
-  const hadTrial = !!currentUser.passTrial;
   currentUser.hasPass = !!me.passUntil;
   currentUser.passUntil = me.passUntil || "";
-  currentUser.passTrial = !!me.passTrial;
-  currentUser.trialEnded = !!me.trialEnded;
   currentUser.pendingPayment = me.pending;
-  if (had === currentUser.hasPass && hadTrial === currentUser.passTrial) return;
-  if (had === currentUser.hasPass) { updateTopbarUI(); renderRubriques(); return; }
-  if (currentUser.hasPass) { try { await sbLoadSolutions(); } catch (e) { /* on réessaiera */ } } else sbForgetSolutions();
+  if (had === currentUser.hasPass) return;
+  // Le Pass vient d'être activé ou a expiré : seule « Objectif BAC 2027 » change (les corrigés restent gratuits).
+  bac27Reload();
   updateTopbarUI();
-  renderCatalog();
-  renderExerciseSection();
   renderRubriques();
-  renderFavorites();
 }
 
 // ---------- Connexion avec Google (v49) ----------
@@ -939,14 +930,14 @@ async function sbProcessPayment(e) {
     const view = document.getElementById("payment-receipt-view");
     view.querySelector(".receipt-check").textContent = "⏳";
     view.querySelector("h3").textContent = "Demande envoyée";
-    view.querySelector("p").textContent = "L'administration vérifie ton paiement et active ton Pass Annuel, en général dans la journée. Tu seras prévenu dans l'onglet Messagerie, et les corrigés s'ouvriront sans rien faire de plus.";
+    view.querySelector("p").textContent = "L'administration vérifie ton paiement et active ton Pass Annuel, en général dans la journée. Tu seras prévenu dans l'onglet Messagerie, et Objectif BAC 2027 s'ouvrira sans rien faire de plus.";
     const digits = String((typeof CONTACT !== "undefined" && (CONTACT.whatsappDigits || CONTACT.whatsapp)) || "").replace(/\D/g, "");
-    const msg = `Bonjour MON BAC, j'ai payé 1 000 FCFA pour le Pass Annuel. Nom : ${currentUser.name}. Opérateur : ${operator}. Numéro : ${phone}. Référence : ${ref}.`;
+    const msg = `Bonjour MON BAC, j'ai payé 1 000 FCFA pour le Pass Annuel (Objectif BAC 2027). Nom : ${currentUser.name}. Opérateur : ${operator}. Numéro : ${phone}. Référence : ${ref}.`;
     document.getElementById("receipt-details").innerHTML = `
       <strong>Référence :</strong> ${esc(ref)}<br>
       <strong>Candidat :</strong> ${esc(currentUser.name)} (${esc(currentUser.serie)})<br>
       <strong>Opérateur :</strong> ${esc(operator)} (${esc(phone)})<br>
-      <strong>Forfait :</strong> Pass Annuel MON BAC (12 mois)<br>
+      <strong>Forfait :</strong> Pass Annuel — Objectif BAC 2027 (12 mois)<br>
       <strong>Montant :</strong> 1 000 FCFA<br>
       <strong>État :</strong> en attente de validation
       ${digits ? `<br><a class="btn-link-big" href="https://wa.me/${digits}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Prévenir l'administration sur WhatsApp</a>` : ""}`;

@@ -67,9 +67,5 @@ nav.l{margin-top:2rem;padding-top:1rem;border-top:1px solid #d1fae5;font-size:.9
 <p>Cette page peut être mise à jour. La date de la version est indiquée en haut.</p>
 <nav class="l"><a href="/">Retour à MON BAC</a> • <a href="/conditions.html">Conditions d'utilisation</a></nav>
 </main>
-<script>
-// Textes de la promotion : visibles jusqu'au 1er janvier 2027 (00:00 UTC), puis remplacés (même règle que le site).
-(function () { var on = Date.now() < Date.parse("2027-01-01T00:00:00Z"); document.querySelectorAll("[data-promo]").forEach(function (el) { el.hidden = (el.dataset.promo === "on") !== on; }); })();
-</script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 // ==================== CONDITIONS D'UTILISATION ====================
 // Changer TERMS_VERSION quand le texte des conditions (index.html, #terms-modal) change : tous les comptes devront les accepter à nouveau.
-const TERMS_VERSION = "2026-12-16b";
+const TERMS_VERSION = "2026-12-18";
 // Coordonnées affichées à l'article 13 des conditions. Renseigner l'une ou l'autre (laisser vide pour ne rien afficher).
 const CONTACT = { whatsapp: "+223 78 33 96 89", whatsappDigits: "22378339689", payNumber: "+223 78 33 96 89", email: "businessshopfy78@gmail.com" };
 
@@ -55,13 +55,10 @@ const MALI_LYCEES = [
 
 // Date du Baccalauréat (AAAA-MM-JJ) : quand elle est publiée, la renseigner ici pour activer le compte à rebours de « Mon parcours ». Vide = pas de compte à rebours.
 const BAC_DATE = "";
-// Promotion « corrigés gratuits pour tous » : fin le 31 décembre 2026 à minuit (UTC = heure du Mali). La base ferme les essais à la même date (migration 0010).
-// Après cette date, le site n'annonce plus la promotion (voir applyPromoCopy dans app.js).
-const PROMO_FIN = "2027-01-01T00:00:00Z";
 // Bandeau d'annonces défilantes (haut de la page de connexion et de l'espace élève). Une annonce disparaît toute seule à sa date « fin » (AAAA-MM-JJTHH:MM:SSZ ; vide = sans fin).
 // Pour changer ou ajouter une annonce, modifier cette liste ; pour tout retirer, mettre [].
-// v52 (18 décembre 2026) : bandeau retiré à la demande du propriétaire. Ancienne annonce, à remettre ici si besoin :
-//   { texte: "🎁 Corrigés gratuits pour tous jusqu'au 31 décembre 2026 — ensuite, le Pass Annuel : 1 000 FCFA pour 12 mois.", fin: PROMO_FIN }
+// v52 (18 décembre 2026) : bandeau retiré à la demande du propriétaire. Annonces à remettre ici si besoin :
+//   { texte: "🎯 Nouveau : « Objectif BAC 2027 », les chapitres qui reviennent le plus dans les sujets passés (TSECO Mathématiques en premier). Les sujets et les corrigés restent gratuits.", fin: "" }
 const ANNONCES = [];
 
 const INITIAL_ANNALES = []; // les sujets sont dans catalogue.js (PDF hébergés)

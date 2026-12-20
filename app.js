@@ -169,7 +169,6 @@ let timerRunning = false;
 
 // ==================== INITIALISATION ====================
 document.addEventListener("DOMContentLoaded", () => {
-  applyPromoCopy();
   renderAnnonceBars();
   loadStorage();
   initAuthCanvas();
@@ -736,16 +735,6 @@ function declineTerms() {
   showAuthAlert("Vous devez accepter les conditions d'utilisation pour utiliser MON BAC.");
 }
 
-// Promotion « corrigés gratuits » : jours restants d'après la fin du Pass d'essai (l'accès, lui, est décidé par le serveur).
-function promoActive() {
-  const end = typeof PROMO_FIN !== "undefined" ? Date.parse(PROMO_FIN) : NaN;
-  return !isNaN(end) && Date.now() < end;
-}
-// Les textes marqués data-promo="on" ne sont visibles que pendant la promotion, ceux marqués data-promo="off" ensuite.
-function applyPromoCopy() {
-  const on = promoActive();
-  document.querySelectorAll("[data-promo]").forEach(el => { el.hidden = (el.dataset.promo === "on") !== on; });
-}
 // Bandeau d'annonces défilantes : une annonce n'est montrée que jusqu'à sa date de fin (ANNONCES dans data.js).
 function activeAnnonces() {
   const list = typeof ANNONCES !== "undefined" && Array.isArray(ANNONCES) ? ANNONCES : [];
@@ -778,21 +767,6 @@ function closeAnnonce() {
   try { sessionStorage.setItem("monbac_annonce_off", activeAnnonces().map(x => x.texte).join("|")); } catch (e) { /* stockage bloqué */ }
   renderAnnonceBars();
 }
-// La fin d'un Pass d'essai tombe à 00:00 le 1er janvier : on affiche la veille (le 31 décembre).
-function trialLastDay(u) {
-  const end = u && u.passUntil ? new Date(u.passUntil) : null;
-  return end && !isNaN(end) ? new Date(end.getTime() - 1000) : null;
-}
-function trialDaysLeft(u) {
-  const end = u && u.passUntil ? new Date(u.passUntil) : null;
-  if (!end || isNaN(end)) return null;
-  return Math.max(1, Math.ceil((end - new Date()) / 864e5));
-}
-function trialBadgeText(u) {
-  const d = trialDaysLeft(u);
-  return d === null ? "🎁 Corrigés gratuits" : `🎁 Gratuit : ${d} jour${d > 1 ? "s" : ""}`;
-}
-
 function updateTopbarUI() {
   const initials = currentUser.name.split(" ").map(p => p[0]).join("").slice(0, 2).toUpperCase();
   document.getElementById("user-avatar-initials").textContent = initials;
@@ -809,14 +783,9 @@ function updateTopbarUI() {
     upgradeBtn.classList.add("hidden");
     activeBadge.textContent = "🛡️ Mode Admin Total";
     activeBadge.classList.remove("hidden");
-  } else if (currentUser.hasPass && currentUser.passTrial) {
-    // Corrigés gratuits (promotion) : le bouton du Pass reste visible pour payer quand on veut.
-    upgradeBtn.classList.remove("hidden");
-    activeBadge.textContent = trialBadgeText(currentUser);
-    activeBadge.classList.remove("hidden");
   } else if (currentUser.hasPass) {
     upgradeBtn.classList.add("hidden");
-    activeBadge.textContent = "✅ Pass Annuel Actif (1 000 F)";
+    activeBadge.textContent = "✅ Objectif BAC 2027 ouvert";
     activeBadge.classList.remove("hidden");
   } else {
     upgradeBtn.classList.remove("hidden");
@@ -954,6 +923,7 @@ function switchMainView(viewName) {
 
   if (RUBRIQUES[viewName]) renderRubrique(viewName);
   if (viewName === "favorites") renderFavorites();
+  if (viewName === "bac2027") renderBac27();
   if (viewName === "parcours") renderParcours();
   if (SB.on && viewName !== "messages") SB.highlight = null;
   if (viewName === "messages" && SB.on) { sbRenderMessages(); sbLoadMessages().catch(() => {}); }
@@ -1158,7 +1128,8 @@ function hasSolutionContent(item) {
 function solutionState(item) {
   if (freeSolutionFile(item)) return "free";
   if (!hasSolutionContent(item)) return "none";
-  return currentUser && (currentUser.hasPass || currentUser.isAdmin) ? "open" : "locked";
+  // v51 : tout compte connecté ouvre les corrigés (gratuits). Le Pass Annuel ne concerne que « Objectif BAC 2027 ».
+  return currentUser ? "open" : "locked";
 }
 
 // Le résumé d'une fiche ne parle plus du corrigé : le bouton et l'étiquette de la fiche le disent déjà (et un corrigé peut arriver plus tard).
@@ -1502,15 +1473,15 @@ function createExamCardHTML(item) {
   const right = isDone ? "✅ Révisé" : isCourse ? "📘 Cours en accès libre" : ({
     none: "",
     free: "✅ Corrigé inclus (libre)",
-    open: "🔓 Corrigé débloqué",
-    locked: "🔒 Corrigé Pass 1 000 F"
+    open: "✅ Corrigé gratuit",
+    locked: "🔒 Corrigé : connecte-toi"
   })[st];
   const stUrl = directStatementUrl(item);
   const stBtn = stUrl
     ? `<a class="btn-outline-sm btn-as-link" href="${esc(fileHref(stUrl, "sujets"))}" target="_blank" rel="noopener">${isCourse ? "📘 Ouvrir le cours" : "📄 Énoncé"}</a>`
     : `<button class="btn-outline-sm" type="button" onclick="openViewer(this.dataset.id, 'statement')" data-id="${esc(item.id)}">${isCourse ? "📘 Ouvrir le cours" : "📄 Énoncé"}</button>`;
   const solUrl = isCourse ? "" : directSolutionUrl(item, st);
-  const solLabel = st === "locked" ? "👑 Corrigé (Pass)" : "✅ Voir Corrigé";
+  const solLabel = st === "locked" ? "🔒 Corrigé" : "✅ Voir Corrigé";
   const solBtn = isCourse ? ""
     : st === "none" ? `<button class="btn-outline-sm" type="button" disabled>Corrigé bientôt</button>`
     : solUrl ? `<a class="btn-primary-sm btn-as-link" href="${esc(fileHref(solUrl, st === "free" ? "sujets" : "corriges"))}" target="_blank" rel="noopener">${solLabel}</a>`
@@ -1631,7 +1602,7 @@ function openViewer(itemId, initialTab = "statement") {
   const allItems = [...allAnnales, ...allExercises];
   const found = allItems.find(it => it.id === itemId);
   if (!found) return;
-  if (typeof SB !== "undefined" && SB.on && SB.solFailed && currentUser && (currentUser.hasPass || currentUser.isAdmin)) sbStartSolutions();
+  if (typeof SB !== "undefined" && SB.on && SB.solFailed && currentUser) sbStartSolutions();
   closeAnyViewer();
   currentViewerItem = found;
   const it = currentViewerItem;
@@ -1729,13 +1700,8 @@ function renderSolutionInto(pane, it, alive) {
     pane.innerHTML = `
       <div class="locked-solution-box">
         <div style="font-size:2.4rem;">🔒</div>
-        <h4>${currentUser && currentUser.trialEnded ? "La période gratuite est terminée" : "Corrigé réservé aux membres Pass Annuel"}</h4>
-        <p style="max-width:520px;margin:0 auto 1.2rem;color:var(--slate-700);">
-          Débloque tous les corrigés disponibles sur MON BAC, y compris ceux qui seront ajoutés, pendant 1 an pour seulement <strong>1 000 FCFA</strong>.
-        </p>
-        <button type="button" class="btn-gold-sm" style="padding:0.8rem 1.4rem;font-size:0.95rem;" onclick="closeAnyViewer(); openModal('payment-modal');">
-          👑 Activer mon Pass Annuel (1 000 FCFA / an)
-        </button>
+        <h4>Connecte-toi pour ouvrir le corrigé</h4>
+        <p style="max-width:520px;margin:0 auto 1.2rem;color:var(--slate-700);">Les corrigés sont gratuits pour tous les comptes MON BAC.</p>
       </div>
     `;
   } else if (typeof SB !== "undefined" && SB.on && it.hasSolution && !it.solution && !(it.filesSolution && it.filesSolution.length) && (SB.solPending || SB.solFailed)) {
@@ -2069,7 +2035,7 @@ function workFinish() {
   const st = solutionState(it);
   const used = work.started ? `Temps utilisé : <strong>${fmtClock(spent)}</strong> sur ${fmtClock(work.total)} (coefficient ${work.spec.coef}).` : "Tu n'as pas lancé le chronomètre pour cette séance.";
   const solBtn = st === "none" ? `<p class="link-note">Le corrigé de cet exercice n'est pas encore sur MON BAC.</p>`
-    : `<button type="button" class="btn-primary-sm" onclick="workSwitchTab('solution')">${st === "locked" ? "👑 Corrigé (Pass Annuel)" : "✅ Voir le corrigé"}</button>`;
+    : `<button type="button" class="btn-primary-sm" onclick="workSwitchTab('solution')">${st === "locked" ? "🔒 Corrigé" : "✅ Voir le corrigé"}</button>`;
   const done = completed.includes(it.id);
   showWorkResult(`
     <h4>🏁 Séance terminée</h4>
@@ -2218,7 +2184,7 @@ function processPayment(e) {
     <strong>Référence :</strong> ${ref}<br>
     <strong>Candidat :</strong> ${esc(currentUser.name)} (${esc(currentUser.serie)})<br>
     <strong>Opérateur :</strong> ${esc(operator)} (${esc(phone)})<br>
-    <strong>Forfait :</strong> Pass Annuel MON BAC (12 mois)<br>
+    <strong>Forfait :</strong> Pass Annuel — Objectif BAC 2027 (12 mois)<br>
     <strong>Montant payé :</strong> 1 000 FCFA
   `;
 }
@@ -2331,9 +2297,7 @@ function renderAdminStudents() {
           ? `<span class="status-badge status-suspended">Suspendu</span>`
           : (s.hasPass
               ? `<span class="status-badge status-paid">Pass Actif (1 000 F)</span>`
-              : (s.onTrial
-                  ? `<span class="status-badge status-free">Essai gratuit</span>`
-                  : `<span class="status-badge status-free">Gratuit</span>`))}
+              : `<span class="status-badge status-free">Gratuit</span>`)}
       </td>
       <td data-label="Actions" class="cell-actions">
         <button class="admin-btn-xs" data-id="${esc(s.id)}" onclick="viewStudentDetail(this.dataset.id)">👁️ Fiche</button>
@@ -2361,7 +2325,7 @@ function viewStudentDetail(id) {
       <p><strong>Lycée :</strong> ${esc(s.school || "Non renseigné")}</p>
       <p><strong>Date d'inscription :</strong> ${esc(s.registeredAt)}</p>
       ${(() => { const p = presenceOf(s); if (!p) return ""; const when = s.lastSeen ? new Date(s.lastSeen).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : ""; return `<p><strong>Dernière visite :</strong> ${p.online ? "● En ligne maintenant" : p.text}${when && !p.online ? " (" + when + ")" : ""}</p>`; })()}
-      <p><strong>Abonnement Pass Annuel :</strong> ${s.hasPass ? "✅ Actif (1 000 FCFA / an)" : (s.onTrial ? "🎁 Corrigés gratuits en cours (promotion)" : "❌ Compte Gratuit")}</p>
+      <p><strong>Objectif BAC 2027 (Pass Annuel) :</strong> ${s.hasPass ? "✅ Ouvert (1 000 FCFA / an)" : "❌ Compte gratuit"}</p>
       <p><strong>Opérateur :</strong> ${esc(s.operator || "-")}</p>
       <p><strong>État du compte :</strong> ${esc(s.status)}</p>
     </div>
@@ -2664,6 +2628,7 @@ function openModal(id) {
   if (id === "payment-modal") {
     document.getElementById("payment-form-view").classList.remove("hidden");
     document.getElementById("payment-receipt-view").classList.add("hidden");
+    bac27PreparePayment();
   }
   if (id === "terms-modal") renderTermsContact();
   document.getElementById(id).classList.remove("hidden");
@@ -2845,13 +2810,7 @@ function mpFrDate(d) { return d.toLocaleDateString("fr-FR", { day: "numeric", mo
 function mpPassHtml() {
   const u = currentUser;
   if (!u || u.isAdmin) return "";
-  if (u.hasPass && u.passTrial) {
-    const d = trialDaysLeft(u);
-    const last = trialLastDay(u);
-    const when = d === null || !last ? "" : ` Il te reste ${d} jour${d > 1 ? "s" : ""} (jusqu'au ${mpFrDate(last)}).`;
-    return `<div class="mp-card mp-pass on"><strong>🎁 Corrigés gratuits : ouverts pour tous</strong><p>Tous les corrigés sont débloqués.${esc(when)} Ensuite, ils se verrouillent : le Pass Annuel coûte 1 000 FCFA pour 12 mois.</p>
-    <button type="button" class="btn-gold-sm" onclick="openModal('payment-modal')"><svg class="ico" aria-hidden="true"><use href="#i-crown"/></svg>Prendre le Pass</button></div>`;
-  }
+  const go = `<button type="button" class="btn-gold-sm" onclick="switchMainView('bac2027')"><svg class="ico" aria-hidden="true"><use href="#i-crown"/></svg>Voir Objectif BAC 2027</button>`;
   if (u.hasPass) {
     let when = "";
     const end = u.passUntil ? new Date(u.passUntil) : null;
@@ -2859,17 +2818,12 @@ function mpPassHtml() {
       const d = Math.max(0, Math.ceil((end - new Date()) / 864e5));
       when = ` Il te reste ${d} jour${d > 1 ? "s" : ""} (jusqu'au ${mpFrDate(end)}).`;
     }
-    return `<div class="mp-card mp-pass on"><strong>✅ Pass Annuel actif</strong><p>Tous les corrigés sont débloqués.${esc(when)}</p></div>`;
+    return `<div class="mp-card mp-pass on"><strong>✅ Objectif BAC 2027 ouvert</strong><p>Tous les chapitres sont ouverts.${esc(when)}</p>${go}</div>`;
   }
   if (u.pendingPayment) {
-    return `<div class="mp-card mp-pass"><strong>⏳ Demande de Pass en cours</strong><p>Ton paiement est en cours de vérification. Tu seras prévenu dans ta messagerie dès que le Pass est activé.</p></div>`;
+    return `<div class="mp-card mp-pass"><strong>⏳ Demande de Pass en cours</strong><p>Ton paiement est en cours de vérification. Tu seras prévenu dans ta messagerie dès que « Objectif BAC 2027 » est ouvert.</p></div>`;
   }
-  if (u.trialEnded) {
-    return `<div class="mp-card mp-pass"><strong>⌛ La période gratuite est terminée</strong><p>Les corrigés sont verrouillés. Le Pass Annuel (1 000 FCFA pour 12 mois) les rouvre tous, sujets et exercices.</p>
-    <button type="button" class="btn-gold-sm" onclick="openModal('payment-modal')"><svg class="ico" aria-hidden="true"><use href="#i-crown"/></svg>Prendre le Pass</button></div>`;
-  }
-  return `<div class="mp-card mp-pass"><strong>🔒 Corrigés verrouillés</strong><p>Le Pass Annuel (1 000 FCFA) débloque tous les corrigés des sujets et des exercices.</p>
-    <button type="button" class="btn-gold-sm" onclick="openModal('payment-modal')"><svg class="ico" aria-hidden="true"><use href="#i-crown"/></svg>Prendre le Pass</button></div>`;
+  return `<div class="mp-card mp-pass"><strong>👑 Objectif BAC 2027</strong><p>Les sujets et les corrigés sont gratuits. Cette rubrique montre les chapitres qui reviennent le plus dans les sujets passés (Pass Annuel : 1 000 FCFA pour 12 mois).</p>${go}</div>`;
 }
 
 function mpSuggestion(items, plan) {

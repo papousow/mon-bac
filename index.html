@@ -10,7 +10,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" id="meta-theme-color" content="#022c22" />
   <!-- Thèmes (Émeraude, Océan, Nuit) : appliqués avant l'affichage, pour éviter tout clignotement -->
-  <script src="theme.js?v=50"></script>
+  <script src="theme.js?v=51"></script>
   <!-- v41 : si une session est gardée sur cet appareil, on n'affiche PAS la page de connexion pendant que le site la rouvre (écran d'attente à la place) : plus d'aller-retour visible à l'actualisation. -->
   <script>(function () { try { var s = JSON.parse(localStorage.getItem("monbac_sb_session") || "null"); if (s && s.access_token && s.refresh_token && s.user) document.documentElement.classList.add("sb-restoring"); } catch (e) { /* stockage bloqué : la page de connexion s'affiche normalement */ } })();</script>
   <title>MON BAC — Annales, Exercices, Devoirs, Cours & Corrigés du Baccalauréat (Mali)</title>
@@ -19,18 +19,18 @@
   <!-- Polices : chargées sans bloquer l'affichage (la page de connexion apparaît tout de suite avec les polices du téléphone, puis les polices MON BAC prennent le relais). -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap"></noscript>
-  <link rel="stylesheet" href="styles.css?v=50" />
+  <link rel="stylesheet" href="styles.css?v=51" />
   <link rel="stylesheet" href="modern.css?v=52" />
   <link rel="icon" type="image/png" href="favicon.png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <!-- v44 : aperçu du lien quand on le partage (WhatsApp, Facebook, SMS…) : titre, description et image. Les adresses sont complètes (https://mon-bac.site/…) car les applications de partage ne lisent pas le site comme un navigateur. -->
-  <meta name="description" content="Annales, exercices, devoirs, cours et corrigés du Bac malien, par série. Corrigés gratuits jusqu'au 31 décembre, puis 1 000 FCFA pour toute l'année." />
+  <meta name="description" content="Annales, exercices, devoirs, cours et corrigés gratuits du Bac malien, par série. Objectif BAC 2027 : les chapitres qui reviennent le plus, 1 000 FCFA par an." />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="MON BAC" />
   <meta property="og:locale" content="fr_FR" />
   <meta property="og:url" content="https://mon-bac.site/" />
   <meta property="og:title" content="MON BAC — Sujets du Bac malien" />
-  <meta property="og:description" content="Annales, exercices et corrigés par série. Corrigés gratuits jusqu'au 31 décembre, puis 1 000 FCFA pour toute l'année." />
+  <meta property="og:description" content="Annales, exercices et corrigés gratuits par série. Objectif BAC 2027 : les chapitres qui reviennent le plus, 1 000 FCFA par an." />
   <meta property="og:image" content="https://mon-bac.site/og-image.jpg" />
   <meta property="og:image:type" content="image/jpeg" />
   <meta property="og:image:width" content="1200" />
@@ -38,7 +38,7 @@
   <meta property="og:image:alt" content="MON BAC — Sujets du Bac malien : annales, exercices et corrigés par série" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="MON BAC — Sujets du Bac malien" />
-  <meta name="twitter:description" content="Annales, exercices et corrigés par série. Corrigés gratuits jusqu'au 31 décembre, puis 1 000 FCFA pour toute l'année." />
+  <meta name="twitter:description" content="Annales, exercices et corrigés gratuits par série. Objectif BAC 2027 : les chapitres qui reviennent le plus, 1 000 FCFA par an." />
   <meta name="twitter:image" content="https://mon-bac.site/og-image.jpg" />
 </head>
 <body>
@@ -91,7 +91,8 @@
         <p class="auth-hero-subtitle">
           Retrouve gratuitement les sujets du Bac malien, leurs corrigés et les exercices, classés par série
           (<strong>TSECO, TSE, TSEXP, TSS, TLL, TAL, STG, STI</strong>).
-          <strong>Sujets et corrigés sont gratuits pour tous les inscrits.</strong>
+          <strong>Sujets et corrigés sont gratuits pour tous les inscrits.</strong> Pour préparer le Bac 2027, la rubrique
+          <strong>Objectif BAC 2027</strong> montre les chapitres qui reviennent le plus : <strong>1 000 FCFA / an</strong>.
         </p>
 
         <!-- Carte 3D flottante -->
@@ -397,14 +398,14 @@
         <h3 id="terms-title">Conditions d'utilisation</h3>
         <button id="terms-close" class="modal-close" type="button" aria-label="Fermer" onclick="closeModal('terms-modal')">&times;</button>
       </div>
-      <p class="terms-version">MON BAC — version du 17 décembre 2026</p>
+      <p class="terms-version">MON BAC — version du 18 décembre 2026</p>
       <div id="terms-gate-note" class="terms-gate-note hidden">Nos conditions d'utilisation ont été mises à jour ou n'ont pas encore été acceptées pour ce compte. Lisez-les, puis acceptez pour continuer.</div>
       <div class="terms-body" id="terms-body" tabindex="0">
         <div class="terms-summary">
           <strong>En bref</strong>
           <ul>
             <li>Créer un compte est gratuit et obligatoire pour consulter les sujets.</li>
-            <li><span data-promo="on">Les corrigés sont ouverts gratuitement pour tous jusqu'au 31 décembre 2026, puis réservés au Pass Annuel : 1 000 FCFA pour 12 mois.</span><span data-promo="off" hidden>Les corrigés sont réservés au Pass Annuel : 1 000 FCFA pour 12 mois.</span></li>
+            <li>Les sujets et leurs corrigés sont gratuits pour les comptes inscrits. Seule la rubrique « Objectif BAC 2027 » demande le Pass Annuel : 1 000 FCFA pour 12 mois.</li>
             <li>Nous ne vendons pas vos données personnelles.</li>
             <li>Les contenus sont protégés : pas de revente, pas de partage de compte.</li>
           </ul>
@@ -431,9 +432,10 @@
 
         <h4>Article 4 — Pass Annuel et paiement</h4>
         <ul>
-          <li><span data-promo="on">Jusqu'au 31 décembre 2026 (fin de journée, heure du Mali), les corrigés sont ouverts gratuitement pour tous les comptes. Ensuite, les corrigés se verrouillent jusqu'à l'activation du Pass Annuel.</span><span data-promo="off" hidden>Les corrigés sont réservés aux comptes qui ont un Pass Annuel actif.</span> Le Pass Annuel payé commence à son activation : les jours gratuits restants ne s'y ajoutent pas.</li>
-          <li>Le Pass Annuel coûte 1 000 FCFA et reste valable 12 mois à partir de son activation, sur tous les appareils où vous êtes connecté à votre compte.</li>
-          <li>Il donne accès aux corrigés et aux exercices corrigés disponibles sur MON BAC, y compris ceux ajoutés pendant les 12 mois.</li>
+          <li>Les sujets, les exercices et leurs corrigés sont gratuits pour tous les comptes inscrits. Le Pass Annuel ne les concerne pas.</li>
+          <li>Le Pass Annuel ouvre la rubrique « Objectif BAC 2027 » : pour chaque série et matière disponibles, le classement complet des chapitres selon leur fréquence dans les sujets du Bac déjà passés, avec ce que demande chaque sujet et ce qu'il faut retenir. Un chapitre est ouvert à tous à titre d'exemple.</li>
+          <li>« Objectif BAC 2027 » est un comptage des sujets passés. Il n'annonce pas et ne garantit pas les sujets du Bac 2027. Son contenu est ajouté série par série : avant de payer, vérifiez que votre série et votre matière y figurent.</li>
+          <li>Le Pass Annuel coûte 1 000 FCFA et reste valable 12 mois à partir de son activation, sur tous les appareils où vous êtes connecté à votre compte. Il donne accès aux chapitres ajoutés pendant ces 12 mois.</li>
           <li>Le paiement se fait par Mobile Money (Orange Money, Wave) ou par carte, selon les moyens proposés dans l'application. Les frais éventuels de l'opérateur restent à votre charge.</li>
           <li>Le Pass est personnel et ne peut pas être transféré. Le prix peut changer, sans effet sur les Pass déjà payés.</li>
         </ul>
@@ -555,6 +557,9 @@
             </div>
             <button type="button" class="drawer-close" aria-label="Fermer le menu" onclick="closeDrawer()">✕</button>
           </div>
+          <button class="nav-btn nav-bac27" data-view="bac2027" onclick="switchMainView('bac2027')">
+            <svg class="ico" aria-hidden="true"><use href="#i-crown"/></svg>Objectif BAC 2027<span class="nav-new">Nouveau</span>
+          </button>
           <p class="drawer-label">Sujets du Bac</p>
           <button class="nav-btn active" data-view="catalog" onclick="switchMainView('catalog')">
             <svg class="ico" aria-hidden="true"><use href="#i-book"/></svg>Annales du Bac
@@ -595,8 +600,8 @@
               <button type="button" class="theme-opt" data-theme-opt="ocean" aria-pressed="false"><span class="theme-sw sw-ocean"></span><span class="theme-lbl">Océan</span></button>
               <button type="button" class="theme-opt" data-theme-opt="night" aria-pressed="false"><span class="theme-sw sw-night"></span><span class="theme-lbl">Nuit</span></button>
             </div>
-            <button type="button" id="drawer-pass-btn" class="btn-gold-sm" onclick="closeDrawer(false); openModal('payment-modal')">
-              <svg class="ico" aria-hidden="true"><use href="#i-crown"/></svg>Pass Annuel • 1 000 FCFA
+            <button type="button" id="drawer-pass-btn" class="btn-gold-sm" onclick="switchMainView('bac2027')">
+              <svg class="ico" aria-hidden="true"><use href="#i-crown"/></svg>Objectif BAC 2027 • 1 000 FCFA
             </button>
             <span id="drawer-pass-badge" class="badge-pass hidden">✅ Pass Annuel Actif</span>
             <button type="button" class="drawer-logout" onclick="closeDrawer(false); logoutUser()"><svg class="ico" aria-hidden="true"><use href="#i-logout"/></svg>Se déconnecter</button>
@@ -604,8 +609,8 @@
         </nav>
 
         <div class="user-controls">
-          <button id="btn-upgrade-banner" class="btn-gold-sm" onclick="openModal('payment-modal')" aria-label="Pass Annuel, 1 000 FCFA">
-            <svg class="ico" aria-hidden="true"><use href="#i-crown"/></svg><span class="pass-full">Pass Annuel • 1 000 FCFA</span><span class="pass-short">Pass</span>
+          <button id="btn-upgrade-banner" class="btn-gold-sm" onclick="switchMainView('bac2027')" aria-label="Objectif BAC 2027, Pass Annuel 1 000 FCFA">
+            <svg class="ico" aria-hidden="true"><use href="#i-crown"/></svg><span class="pass-full">Objectif BAC 2027 • 1 000 FCFA</span><span class="pass-short">BAC 2027</span>
           </button>
           <span id="badge-pass-active" class="badge-pass hidden">✅ Pass Annuel Actif</span>
 
@@ -645,7 +650,7 @@
         <div>
           <span class="pill-gold">Sujets du Bac malien • 1978 – 2025</span>
           <h2>Tous les sujets du Baccalauréat malien</h2>
-          <p class="hero-promo">Retrouve les sujets de chaque série et de chaque matière : chacun s'ouvre directement en PDF sur ton téléphone. Débloque les corrigés pendant 1 an pour seulement <strong>1 000 FCFA</strong>.</p>
+          <p class="hero-promo">Retrouve les sujets de chaque série et de chaque matière : chacun s'ouvre directement en PDF sur ton téléphone, avec son corrigé gratuit.</p>
         </div>
         <div class="progress-card">
           <div class="progress-head">
@@ -857,6 +862,19 @@
         </div>
       </div>
       <div id="favorites-grid" class="cards-grid"></div>
+    </main>
+
+    <!-- ==================== VUE : OBJECTIF BAC 2027 (v51) ==================== -->
+    <main id="view-bac2027" class="container main-section hidden">
+      <section class="hero-banner hero-bac27">
+        <div>
+          <span class="pill-gold">Rubrique Pass Annuel • 1 000 FCFA pour 12 mois</span>
+          <h2>Objectif BAC 2027</h2>
+          <p>Les chapitres qui reviennent le plus, série par série. Pour chaque chapitre : combien de fois il est tombé dans les sujets du Bac déjà passés, ce que le sujet demande et ce qu'il faut retenir.</p>
+          <p class="bac27-honest">C'est un comptage des sujets passés : personne ne connaît à l'avance le sujet du Bac 2027.</p>
+        </div>
+      </section>
+      <div id="bac27-root"></div>
     </main>
 
     <!-- ==================== VUE : MON PARCOURS (progression, conseils, planning) ==================== -->
@@ -1080,7 +1098,7 @@
               <input type="file" id="new-item-file" accept=".pdf,.doc,.docx,image/*" multiple />
             </div>
             <div class="form-group">
-              <label for="new-item-file-solution">Fichier du corrigé (facultatif, réservé au Pass)</label>
+              <label for="new-item-file-solution">Fichier du corrigé (facultatif)</label>
               <input type="file" id="new-item-file-solution" accept=".pdf,.doc,.docx,image/*" multiple />
             </div>
           </div>
@@ -1137,7 +1155,7 @@
           <strong>MON BAC</strong> — Portail Numérique des Candidats au Baccalauréat (Mali)
         </div>
         <div>
-          Pass Annuel : <strong>1 000 FCFA pour 12 mois</strong> • toutes les séries
+          Objectif BAC 2027 : <strong>Pass Annuel 1 000 FCFA pour 12 mois</strong>
           • <a href="#" class="footer-link" onclick="openTerms(event)">Conditions d'utilisation</a> • <a href="/confidentialite.html" class="footer-link">Confidentialité</a>
         </div>
       </div>
@@ -1238,7 +1256,7 @@
   <div id="payment-modal" class="modal-backdrop hidden">
     <div class="modal-card modal-md">
       <div class="modal-header">
-        <h3>👑 Pass Annuel MON BAC</h3>
+        <h3>👑 Objectif BAC 2027 • Pass Annuel</h3>
         <button class="modal-close" onclick="closeModal('payment-modal')">&times;</button>
       </div>
 
@@ -1246,23 +1264,25 @@
         <div class="pass-offer-box">
           <div class="pass-price-tag">1 000 FCFA <span>/ an</span></div>
           <ul>
-            <li>✅ Accès à <strong>tous les corrigés</strong> disponibles sur MON BAC</li>
-            <li>✅ Corrigés des <strong>annales et exercices</strong>, à mesure qu'ils sont ajoutés</li>
-            <li>✅ Corrigés rédigés étape par étape, avec les méthodes à retenir</li>
+            <li>✅ <strong>Objectif BAC 2027</strong> : tous les chapitres classés, de « à réviser en priorité » à « pas vu dans les sujets récents »</li>
+            <li>✅ Pour chaque chapitre : ce que le sujet demande et ce qu'il faut retenir</li>
+            <li>✅ Les chapitres ajoutés pendant 12 mois (nouvelles séries et matières)</li>
             <li>✅ Valable 12 mois sur ordinateur et téléphone</li>
           </ul>
+          <p class="pass-free-note">Les sujets et les corrigés restent gratuits.</p>
         </div>
+        <div id="pay-availability" class="pay-availability" role="status"></div>
 
         <form id="form-payment" onsubmit="processPayment(event)">
           <label class="field-label">Choisissez votre moyen de paiement Mobile Money :</label>
           <div class="payment-methods-grid">
             <label class="pay-method selected">
               <input type="radio" name="pay_operator" value="Orange Money Mali" checked />
-              <img class="pay-logo" src="logos/orange-money.png?v=50" alt="" width="112" height="31" /><span>Orange Money</span>
+              <img class="pay-logo" src="logos/orange-money.png?v=51" alt="" width="112" height="31" /><span>Orange Money</span>
             </label>
             <label class="pay-method">
               <input type="radio" name="pay_operator" value="Wave Mali" />
-              <img class="pay-logo" src="logos/wave.png?v=50" alt="" width="36" height="36" /><span>Wave</span>
+              <img class="pay-logo" src="logos/wave.png?v=51" alt="" width="36" height="36" /><span>Wave</span>
             </label>
             <label class="pay-method">
               <input type="radio" name="pay_operator" value="Carte Bancaire" />
@@ -1275,7 +1295,7 @@
             <input type="tel" id="pay-phone" placeholder="Ex : 76 12 34 56" required />
           </div>
 
-          <button type="submit" class="btn-gold-full">Payer 1 000 FCFA et débloquer tous les corrigés</button>
+          <button type="submit" class="btn-gold-full">Payer 1 000 FCFA et ouvrir Objectif BAC 2027</button>
           <p class="terms-note">En payant, vous acceptez les <a href="#" onclick="openTerms(event)">conditions d'utilisation</a> (articles 4 et 5 : Pass Annuel et remboursement).</p>
         </form>
       </div>
@@ -1283,9 +1303,9 @@
       <div id="payment-receipt-view" class="hidden receipt-box">
         <div class="receipt-check">✅</div>
         <h3>Paiement Validé — Pass Annuel Activé !</h3>
-        <p>Félicitations ! Tous les corrigés d'annales et d'exercices sont désormais débloqués pour 1 an.</p>
+        <p>Félicitations ! Objectif BAC 2027 est ouvert pour 12 mois.</p>
         <div class="receipt-details" id="receipt-details"></div>
-        <button type="button" class="btn-primary-full" onclick="closeModal('payment-modal')">Commencer à consulter les corrigés</button>
+        <button type="button" class="btn-primary-full" onclick="closeModal('payment-modal'); switchMainView('bac2027')">Ouvrir Objectif BAC 2027</button>
       </div>
     </div>
   </div>
@@ -1301,11 +1321,12 @@
     </div>
   </div>
 
-  <script src="data.js?v=52"></script>
-  <script src="config.js?v=50"></script>
-  <script src="supabase.js?v=50"></script>
-  <script src="app.js?v=50"></script>
-  <script src="lot.js?v=50"></script>
+  <script src="data.js?v=51"></script>
+  <script src="config.js?v=51"></script>
+  <script src="supabase.js?v=51"></script>
+  <script src="bac2027.js?v=51"></script>
+  <script src="app.js?v=51"></script>
+  <script src="lot.js?v=51"></script>
   <script src="modern.js?v=52"></script>
 </body>
 </html>
