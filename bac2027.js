@@ -4,6 +4,7 @@
 // tout inscrit voit le chapitre et le sujet d'entraînement échantillons ; les autres demandent un Pass payé ou accordé par l'admin.
 // v55 : en plus du comptage, chaque rapport peut avoir des sujets d'entraînement (énoncé + corrigé) construits par MON BAC.
 // v56 : la rubrique s'ouvre sur la liste des matières (une carte par matière, rangées par série) ; on touche une matière pour entrer dedans.
+// v57 : bouton « Télécharger en PDF » sur chaque matière et chaque sujet d'entraînement (PDF fabriqués sur l'appareil, voir bac2027-pdf.js).
 const BAC27 = { reports: [], chapters: [], sujets: [], loaded: false, failed: false, loading: null, sel: null };
 
 const BAC27_PRIO = {
@@ -155,6 +156,67 @@ function bac27Rich(text) {
   return out.join("");
 }
 
+// ---------- v57 : PDF ----------
+function bac27PdfButton(kind, id, label, hint) {
+  return `<div class="b27-pdf-row"><button type="button" class="btn-outline-sm b27-pdf" data-kind="${esc(kind)}" data-id="${esc(id)}" data-label="${esc(label)}" onclick="bac27Pdf(this)"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg><span>${esc(label)}</span></button><small>${esc(hint)}</small></div>`;
+}
+let BAC27_PDF_LIB = null;
+function bac27LoadPdfLib() {
+  if (typeof MBPDF !== "undefined") return Promise.resolve();
+  if (!BAC27_PDF_LIB) {
+    BAC27_PDF_LIB = new Promise((resolve, reject) => {
+      const sc = document.createElement("script");
+      sc.src = "bac2027-pdf.js?v=57";
+      sc.onload = () => resolve();
+      sc.onerror = () => { BAC27_PDF_LIB = null; reject(new Error("bac2027-pdf.js")); };
+      document.head.appendChild(sc);
+    });
+  }
+  return BAC27_PDF_LIB;
+}
+// Le PDF reprend exactement ce que le serveur a renvoyé à cet élève : sans Pass, seulement les exemples gratuits.
+// Si la préparation a pris du temps (première fois : polices à charger), le téléphone peut refuser un téléchargement lancé « tout seul » :
+// le bouton passe alors à « PDF prêt » et c'est le toucher suivant qui enregistre le fichier.
+async function bac27Pdf(btn) {
+  const label = btn.dataset.label, span = btn.querySelector("span");
+  const say = t => { if (span) span.textContent = t; };
+  const reset = () => { btn._pdf = null; say(label); btn.disabled = false; btn.classList.remove("ready"); };
+  if (btn.disabled) return;
+  if (btn._pdf) { MBPDF.save(btn._pdf); say("PDF enregistré ✓"); btn.classList.remove("ready"); btn.disabled = true; setTimeout(reset, 2500); return; }
+  const t0 = performance.now();
+  btn.disabled = true; btn.classList.remove("err");
+  say("Préparation du PDF…");
+  try {
+    await bac27LoadPdfLib();
+    let job;
+    if (btn.dataset.kind === "sujet") {
+      const s = BAC27.sujets.find(x => String(x.id) === btn.dataset.id);
+      const r = s && BAC27.reports.find(x => x.id === s.rapport_id);
+      if (!s || !r) throw new Error("sujet introuvable");
+      job = await MBPDF.sujetPdf("", r, s);
+    } else {
+      const r = BAC27.reports.find(x => x.id === btn.dataset.id);
+      if (!r) throw new Error("matière introuvable");
+      const chaps = BAC27.chapters.filter(c => c.rapport_id === r.id).sort((a, b) => a.rang - b.rang);
+      const sujs = BAC27.sujets.filter(x => x.rapport_id === r.id).sort((a, b) => a.rang - b.rang);
+      const access = bac27HasAccess();
+      job = await MBPDF.matierePdf("", r, chaps, sujs, access ? 0 : Math.max(0, (r.nb_chapitres || 0) - chaps.length), access ? 0 : Math.max(0, (r.nb_probables || 0) - sujs.length));
+    }
+    if (performance.now() - t0 > 900) {
+      btn._pdf = job; btn.disabled = false; btn.classList.add("ready");
+      say("PDF prêt : touche pour l'enregistrer");
+      return;
+    }
+    MBPDF.save(job);
+    say("PDF téléchargé ✓");
+    setTimeout(reset, 2500);
+  } catch (e) {
+    btn.classList.add("err");
+    say("Le PDF n'a pas pu être créé. Touche pour réessayer.");
+    btn.disabled = false;
+  }
+}
+
 function bac27SujetHtml(s, open) {
   const probable = s.genre === "probable";
   const meta = [s.duree, s.coef ? `coefficient ${s.coef}` : ""].filter(Boolean).join(" · ");
@@ -169,6 +231,7 @@ function bac27SujetHtml(s, open) {
       <span class="b27-prio b27-genre">${probable ? "Sujet probable" : "Sujet type"}</span>
     </summary>
     <div class="b27-suj-body">
+      ${bac27PdfButton("sujet", s.id, "Télécharger ce sujet en PDF", "énoncé et corrigé")}
       <div class="b27-rich">${bac27Rich(s.enonce)}</div>
       <details class="b27-corr">
         <summary>Voir le corrigé</summary>
@@ -205,6 +268,7 @@ function bac27ReportHtml(r) {
       <p class="b27-periods">Sujets lus : ${esc(r.periode)}. Sujets récents : ${esc(r.periode_recente)}.</p>` : `<ul class="b27-facts one">
         <li><strong>${esc(r.nb_probables || 0)}</strong>sujets d'entraînement avec corrigé</li>
       </ul>`}
+      ${chaps.length || sujs.length ? bac27PdfButton("matiere", r.id, "Télécharger la matière en PDF", sujs.length && chaps.length ? "chapitres et sujets d'entraînement" : (sujs.length ? "sujets d'entraînement et corrigés" : "tous les chapitres")) : ""}
     </div>
     ${counted || chaps.length ? `<div class="b27-list">${body || `<p class="link-note">Les chapitres arrivent bientôt.</p>`}</div>` : ""}
     ${sujBody}

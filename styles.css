@@ -2753,3 +2753,13 @@ html.sb-restoring .boot-splash {
 .b27-subj .hs-meta { margin-bottom: 0.55rem; }
 #bac27-root .home-back { display: inline-flex; align-items: center; }
 #bac27-root .b27-report { margin-top: 0.4rem; }
+
+/* ---------- v57 : boutons « Télécharger en PDF » (matière et sujets d'entraînement) ---------- */
+.b27-pdf-row { display: flex; flex-direction: column; align-items: flex-start; gap: 0.3rem; margin: 0.9rem 0 0.4rem; }
+.b27-suj-body > .b27-pdf-row { margin-top: 0.2rem; }
+.b27-pdf { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 44px; padding: 0.55rem 0.95rem; text-align: left; line-height: 1.25; }
+.b27-pdf .ico { width: 1.05rem; height: 1.05rem; flex: none; margin: 0; }
+.b27-pdf:disabled { opacity: 0.8; cursor: progress; }
+.b27-pdf.err { border-color: #b42318; color: #b42318; }
+.b27-pdf-row small { color: var(--slate-600); font-size: 0.76rem; line-height: 1.3; }
+.b27-pdf.ready { background: var(--emerald-700); border-color: var(--emerald-700); color: #fff; }
