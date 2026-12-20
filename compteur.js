@@ -2,6 +2,7 @@
 // Compte les pages vues, sans cookie, sans compte et sans adresse IP.
 // Envoyé : la page (ex. /sujets-bac-mali-corriges), le site d'où vient le visiteur (ex. google.com),
 // le type d'appareil (mobile, tablette, ordinateur) et si c'est la première page de sa visite.
+// Si le lien d'arrivée contient « ?via=nom » (lien suivi), « via-nom » est envoyé à la place du site d'origine.
 // Les chiffres se lisent dans l'espace admin, onglet « Visites du site ».
 // La clé ci-dessous est la clé « publishable » de config.js : elle est faite pour être publique.
 (function () {
@@ -19,7 +20,12 @@
     try { first = !sessionStorage.getItem("monbac_visite"); sessionStorage.setItem("monbac_visite", "1"); } catch (e) { /* stockage bloqué */ }
 
     var source = first ? "direct" : "interne";
-    if (first && document.referrer) {
+    // Lien suivi : « ?via=partage » (bouton Partager), « ?via=chaine », « ?via=facebook »… (lettres, chiffres et tiret)
+    var via = "";
+    try { var m = /[?&]via=([a-z0-9-]{1,30})(&|$)/i.exec(location.search); if (m) via = m[1].toLowerCase(); } catch (e) { /* pas de lien suivi */ }
+    if (first && via) {
+      source = "via-" + via;
+    } else if (first && document.referrer) {
       try {
         var ref = new URL(document.referrer).hostname.replace(/^www\./, "");
         source = ref && ref !== host ? ref : "interne";

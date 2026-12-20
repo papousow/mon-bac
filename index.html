@@ -19,7 +19,7 @@
   <!-- Polices : chargées sans bloquer l'affichage (la page de connexion apparaît tout de suite avec les polices du téléphone, puis les polices MON BAC prennent le relais). -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap"></noscript>
-  <link rel="stylesheet" href="styles.css?v=59" />
+  <link rel="stylesheet" href="styles.css?v=60" />
   <link rel="stylesheet" href="modern.css?v=53" />
   <link rel="icon" type="image/png" href="favicon.png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -28,6 +28,7 @@
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="MON BAC" />
   <meta property="og:locale" content="fr_FR" />
+  <link rel="canonical" href="https://mon-bac.site/" />
   <meta property="og:url" content="https://mon-bac.site/" />
   <meta property="og:title" content="MON BAC — Sujets du Bac malien" />
   <meta property="og:description" content="Annales, exercices et corrigés gratuits par série. Objectif BAC 2027 : les chapitres qui reviennent le plus, 1 000 FCFA par an." />
@@ -68,6 +69,7 @@
     <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M9.9 4.24A10.4 10.4 0 0 1 12 4c6.4 0 10 8 10 8a17.6 17.6 0 0 1-2.16 3.19"/><path d="M6.6 6.6A17.2 17.2 0 0 0 2 12s3.6 8 10 8a10.2 10.2 0 0 0 5.4-1.6"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="m2 2 20 20"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98"/><path d="m15.41 6.51-6.82 3.98"/></symbol>
   </svg>
 
 
@@ -606,6 +608,7 @@
               <svg class="ico" aria-hidden="true"><use href="#i-crown"/></svg>Objectif BAC 2027 • 1 000 FCFA
             </button>
             <span id="drawer-pass-badge" class="badge-pass hidden">✅ Pass Annuel Actif</span>
+            <button type="button" id="drawer-share-btn" class="drawer-share" onclick="partagerSite(event)"><svg class="ico" aria-hidden="true"><use href="#i-share"/></svg>Partager MON BAC</button>
             <button type="button" class="drawer-logout" onclick="closeDrawer(false); logoutUser()"><svg class="ico" aria-hidden="true"><use href="#i-logout"/></svg>Se déconnecter</button>
           </div>
         </nav>
@@ -637,6 +640,9 @@
               <button type="button" id="btn-toggle-pass-demo" onclick="toggleDemoPass()">
                 🔄 Basculer Statut Pass (Test)
               </button>
+              <button type="button" id="dd-share-btn" onclick="partagerSite(event)">
+                <svg class="ico" aria-hidden="true"><use href="#i-share"/></svg>Partager MON BAC
+              </button>
               <button type="button" class="text-danger" onclick="logoutUser()">
                 <svg class="ico" aria-hidden="true"><use href="#i-logout"/></svg>Se déconnecter
               </button>
@@ -653,6 +659,7 @@
           <span class="pill-gold">Sujets du Bac malien • 1978 – 2025</span>
           <h2>Tous les sujets du Baccalauréat malien</h2>
           <p class="hero-promo">Retrouve les sujets de chaque série et de chaque matière : chacun s'ouvre directement en PDF sur ton téléphone, avec son corrigé gratuit.</p>
+          <button type="button" id="home-share-btn" class="btn-share" onclick="partagerSite(event)"><svg class="ico" aria-hidden="true"><use href="#i-share"/></svg>Partager MON BAC</button>
         </div>
         <div class="progress-card">
           <div class="progress-head">
@@ -1349,6 +1356,7 @@
   <script src="app.js?v=57"></script>
   <script src="lot.js?v=51"></script>
   <script src="modern.js?v=54"></script>
+  <script src="partage.js?v=60"></script>
   <script src="admin-visites.js?v=1"></script>
   <script src="compteur.js?v=1"></script>
 </body>

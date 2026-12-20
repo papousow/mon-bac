@@ -17,6 +17,11 @@ function visitesMarquerAdmin() {
 function visitesNomSource(s) {
   if (s === "direct") return "Accès direct (lien tapé, favori, appli)";
   if (s === "interne") return "Depuis MON BAC";
+  if (s === "via-partage") return "Bouton « Partager MON BAC » (élèves)";
+  if (s === "via-chaine") return "Chaîne WhatsApp MON BAC";
+  if (s === "via-statut") return "Statut WhatsApp";
+  if (s === "via-facebook") return "Facebook (publication ou publicité)";
+  if (/^via-/.test(s)) return "Lien suivi : " + s.slice(4);
   if (/(^|\.)google\./.test(s)) return "Google";
   if (/(^|\.)(facebook\.com|fb\.com|m\.facebook\.com|l\.facebook\.com|lm\.facebook\.com)$/.test(s)) return "Facebook";
   if (/(^|\.)(tiktok\.com)$/.test(s)) return "TikTok";

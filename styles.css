@@ -2810,3 +2810,29 @@ html.mbv-lock, html.mbv-lock body { overflow: hidden; }
   .b27-choice-btns { flex-direction: row; flex-wrap: wrap; }
   .b27-choice-btns > button { width: auto; }
 }
+
+
+/* ==================== v60 : bouton « Partager MON BAC » ==================== */
+.btn-share {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.1rem;
+  margin-top: 0.85rem; min-height: 44px; padding: 0.55rem 1.1rem;
+  border-radius: 999px; cursor: pointer; font: inherit; font-weight: 700; font-size: 0.95rem;
+  color: var(--gold-300); background: rgba(var(--gold400-rgb), 0.14);
+  border: 1.5px solid rgba(var(--gold400-rgb), 0.55);
+  transition: background-color 0.2s, border-color 0.2s;
+}
+.btn-share:hover { background: rgba(var(--gold400-rgb), 0.26); border-color: rgba(var(--gold400-rgb), 0.8); }
+.btn-share:focus-visible { outline: 3px solid var(--gold-300); outline-offset: 2px; }
+.btn-share .ico { margin-right: 0.45rem; }
+#dd-share-btn .ico { margin-right: 0.45rem; }
+@media (max-width: 900px) {
+  .drawer-share {
+    display: flex; align-items: center; justify-content: center;
+    width: 100%; min-height: 48px; border-radius: 12px; cursor: pointer; font: inherit; font-weight: 600;
+    background: rgba(255, 255, 255, 0.08); color: #fff; border: 1px solid rgba(255, 255, 255, 0.3);
+  }
+  .drawer-share .ico { margin-right: 0.45rem; }
+}
+@media (min-width: 901px) {
+  .drawer-share { display: none; }
+}
