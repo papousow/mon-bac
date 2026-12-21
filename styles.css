@@ -2872,3 +2872,58 @@ html.mbv-lock, html.mbv-lock body { overflow: hidden; }
   -webkit-user-select: all;
   overflow-wrap: anywhere;
 }
+
+/* ==================== v62 : inscription courte, aperçu avant inscription, carte « Complète ton profil » ==================== */
+.reg-later { margin: -0.2rem 0 0.7rem; }
+
+.auth-preview {
+  background: rgba(var(--em950-rgb), 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--radius-lg);
+  padding: 1.1rem 1.15rem 1rem;
+  margin-bottom: 1.4rem;
+}
+.ap-title { font-size: 1.05rem; margin: 0 0 0.25rem; color: #fff; }
+.ap-sub { margin: 0 0 0.8rem; font-size: 0.9rem; line-height: 1.45; color: var(--on-deep-2); }
+.ap-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.55rem; }
+.ap-chip {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 0.12rem;
+  min-height: 56px; padding: 0.55rem 0.7rem; text-align: left;
+  border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.07); color: var(--on-deep); font: inherit; cursor: pointer;
+}
+.ap-chip:hover, .ap-chip:focus-visible { border-color: var(--gold-400); background: rgba(255, 255, 255, 0.12); outline: none; }
+.ap-chip:focus-visible { outline: 3px solid var(--gold-400); outline-offset: 2px; }
+.ap-chip strong { font-size: 0.98rem; color: var(--gold-400); letter-spacing: 0.01em; }
+.ap-chip span { font-size: 0.78rem; line-height: 1.3; }
+.ap-hint { margin: 0.7rem 0 0; font-size: 0.8rem; color: var(--on-deep-2); }
+@media (max-width: 520px) {
+  .ap-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 900px) {
+  .auth-preview { order: 5; margin-bottom: 0; }
+  .floating-preview-card { order: 6; }
+  .auth-stats-row { order: 7; }
+}
+
+.profile-card {
+  background: var(--surface);
+  color: var(--ink-900);
+  border: 1px solid var(--slate-200, rgba(0, 0, 0, 0.12));
+  border-left: 5px solid var(--gold-500);
+  border-radius: var(--radius-md);
+  padding: 1rem 1.1rem 1.1rem;
+  margin-bottom: 1.1rem;
+  box-shadow: var(--shadow-sm);
+  max-width: 640px;
+}
+.pc-head { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
+.pc-head h3 { margin: 0; font-size: 1.08rem; }
+.pc-close {
+  min-height: 44px; padding: 0 0.6rem; border: none; background: transparent;
+  color: var(--slate-600); font: inherit; font-weight: 700; cursor: pointer; text-decoration: underline;
+}
+.pc-close:focus-visible { outline: 3px solid var(--gold-400); outline-offset: 2px; }
+.pc-sub { margin: 0.2rem 0 0.8rem; font-size: 0.88rem; line-height: 1.5; color: var(--slate-600); }
+.profile-card .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
+@media (max-width: 420px) { .profile-card .form-row { gap: 0.5rem; } .profile-card .form-group { margin-bottom: 0.7rem; } }

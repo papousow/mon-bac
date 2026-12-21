@@ -390,16 +390,16 @@ function normText(v) {
 
 // Suggestions « Ville » et « Lycée » du formulaire d'inscription (listes de data.js). Ce ne sont que des propositions : l'élève peut écrire autre chose.
 function initPlaceSuggestions() {
-  const city = document.getElementById("reg-city");
-  const school = document.getElementById("reg-school");
   const dlV = document.getElementById("dl-villes");
   const dlL = document.getElementById("dl-lycees");
-  if (!city || !school || !dlV || !dlL || typeof MALI_VILLES === "undefined") return;
+  if (!dlV || !dlL || typeof MALI_VILLES === "undefined") return;
   const fr = (a, b) => a.localeCompare(b, "fr");
   const villes = MALI_VILLES.slice().sort((a, b) => (a === "Bamako" ? -1 : b === "Bamako" ? 1 : fr(a, b)));
   villes.forEach(v => { const o = document.createElement("option"); o.value = v; dlV.appendChild(o); });
-  const fill = () => {
-    const c = normText(city.value);
+  // La carte « Complète ton profil » et la fenêtre Google ont chacune leur ville et leur lycée : la liste des lycées suit la ville écrite.
+  const pairs = [["pc-city", "pc-school"], ["pf-city", "pf-school"]];
+  const fill = (cityEl) => {
+    const c = normText(cityEl.value);
     const known = MALI_LYCEES.filter(l => normText(l.v) === c);
     // Ville connue : ses lycées. Ville vide : tous. Autre ville : aucune proposition (l'élève écrit le nom).
     const list = c ? known : MALI_LYCEES;
@@ -407,9 +407,14 @@ function initPlaceSuggestions() {
     const opts = ["Candidat libre"].concat(list.map(l => l.n).sort(fr));
     opts.forEach(n => { const o = document.createElement("option"); o.value = n; dlL.appendChild(o); });
   };
-  city.addEventListener("input", fill);
-  city.addEventListener("change", fill);
-  fill();
+  pairs.forEach(([cid]) => {
+    const city = document.getElementById(cid);
+    if (!city) return;
+    city.addEventListener("input", () => fill(city));
+    city.addEventListener("change", () => fill(city));
+  });
+  dlL.innerHTML = "";
+  ["Candidat libre"].concat(MALI_LYCEES.map(l => l.n).sort(fr)).forEach(n => { const o = document.createElement("option"); o.value = n; dlL.appendChild(o); });
 }
 
 function initAuthTabs() {
@@ -434,20 +439,15 @@ function initAuthTabs() {
   // Soumission Inscription
   formReg.addEventListener("submit", async (e) => {
     e.preventDefault();
-    // Nom et prénom sont deux cases ; le site garde un nom complet « Prénom Nom » (les messages d'accueil utilisent le premier mot).
-    const lastName = document.getElementById("reg-lastname").value.trim().replace(/\s+/g, " ");
-    const firstName = document.getElementById("reg-firstname").value.trim().replace(/\s+/g, " ");
-    if (!lastName || !firstName) { showAuthAlert("Écris ton nom et ton prénom, chacun dans sa case."); return; }
-    const name = firstName + " " + lastName;
+    // v62 : l'inscription ne demande plus que la série, l'e-mail et le mot de passe. Nom, ville, lycée et WhatsApp se complètent après la connexion (carte « Complète ton profil »).
     const serie = document.getElementById("reg-serie").value;
-    const city = document.getElementById("reg-city").value.trim().replace(/\s+/g, " ");
-    const school = document.getElementById("reg-school").value.trim().replace(/\s+/g, " ");
     const email = document.getElementById("reg-email").value.trim().toLowerCase();
     const password = document.getElementById("reg-password").value;
-    if (!city) { showAuthAlert("Écris ta ville."); return; }
-    if (!school) { showAuthAlert("Écris le nom de ton lycée (ou « Candidat libre »)."); return; }
+    const name = shortLabel(email);
+    const city = "";
+    const school = "";
 
-    if (SB.on) { await sbOnRegister({ name, firstName, lastName, serie, city, school, email, password }); return; }
+    if (SB.on) { await sbOnRegister({ serie, email, password }); return; }
 
     if (await isAdminId(email)) {
       showAuthAlert("Cet identifiant est réservé à l'administration.");
@@ -646,6 +646,7 @@ function enterApp() {
   renderFavorites();
 
   if (currentUser.isAdmin) {
+    const pcard = document.getElementById("profile-card"); if (pcard) pcard.classList.add("hidden");
     document.querySelectorAll(".admin-only").forEach(el => el.classList.remove("hidden"));
     renderAdminDashboard();
     switchMainView("admin");
@@ -657,6 +658,7 @@ function enterApp() {
       renderExerciseSection();
     }
     switchMainView("catalog");
+    if (SB.on && typeof sbProfileCardRefresh === "function") sbProfileCardRefresh();
     // Compte créé avec Google : pas encore de série, de ville ni de lycée → on les demande d'abord.
     if (SB.on && !currentUser.serie) { sbProfileGateOpen(); return; }
     // Compte qui n'a pas encore accepté la version actuelle des conditions (ancien compte, connexion Google, mise à jour).
@@ -767,11 +769,18 @@ function closeAnnonce() {
   try { sessionStorage.setItem("monbac_annonce_off", activeAnnonces().map(x => x.texte).join("|")); } catch (e) { /* stockage bloqué */ }
   renderAnnonceBars();
 }
+// Compte sans nom (inscription courte, v62) : on montre le début de l'adresse e-mail à la place du nom.
+function shortLabel(n) {
+  const t = String(n || "").trim();
+  const at = t.indexOf("@");
+  return (at > 0 ? t.slice(0, at) : t).slice(0, 40);
+}
 function updateTopbarUI() {
-  const initials = currentUser.name.split(" ").map(p => p[0]).join("").slice(0, 2).toUpperCase();
+  const label = shortLabel(currentUser.name) || "Élève";
+  const initials = (label.split(/[\s._-]+/).filter(Boolean).map(p => p[0]).join("").slice(0, 2).toUpperCase()) || "É";
   document.getElementById("user-avatar-initials").textContent = initials;
-  document.getElementById("user-display-name").textContent = currentUser.name.split(" ")[0];
-  document.getElementById("dd-name").textContent = currentUser.name;
+  document.getElementById("user-display-name").textContent = label.split(/[\s._-]+/)[0] || label;
+  document.getElementById("dd-name").textContent = shortLabel(currentUser.name) || currentUser.name;
   document.getElementById("dd-meta").textContent = currentUser.isAdmin
     ? "Super Administrateur • Accès Total"
     : `Série ${currentUser.serie} • ${currentUser.city || "Mali"}`;
@@ -795,7 +804,7 @@ function updateTopbarUI() {
   // Le même état dans le menu de gauche (nom, série, Pass).
   const setText = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
   setText("drawer-avatar", initials);
-  setText("drawer-name", currentUser.name);
+  setText("drawer-name", label);
   setText("drawer-meta", document.getElementById("dd-meta").textContent);
   const dPass = document.getElementById("drawer-pass-btn");
   const dBadge = document.getElementById("drawer-pass-badge");
@@ -2331,6 +2340,7 @@ function viewStudentDetail(id) {
       <p><strong>Série du Bac :</strong> ${esc(s.serie)}</p>
       <p><strong>Ville :</strong> ${esc(s.city || "Non renseignée")}</p>
       <p><strong>Lycée :</strong> ${esc(s.school || "Non renseigné")}</p>
+      <p><strong>WhatsApp :</strong> ${esc(s.phone || "Non renseigné")}</p>
       <p><strong>Date d'inscription :</strong> ${esc(s.registeredAt)}</p>
       ${(() => { const p = presenceOf(s); if (!p) return ""; const when = s.lastSeen ? new Date(s.lastSeen).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : ""; return `<p><strong>Dernière visite :</strong> ${p.online ? "● En ligne maintenant" : p.text}${when && !p.online ? " (" + when + ")" : ""}</p>`; })()}
       <p><strong>Objectif BAC 2027 (Pass Annuel) :</strong> ${s.hasPass ? "✅ Ouvert (1 000 FCFA / an)" : "❌ Compte gratuit"}</p>
@@ -2618,8 +2628,8 @@ function exportStudentsCSV() {
     if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
     return '"' + s.replace(/"/g, '""') + '"';
   };
-  const headers = ["Nom", "Email", "Serie", "Ville", "Lycee", "Inscription", "Pass_Annuel_1000F", "Operateur", "Statut"];
-  const rows = allStudents.map(s => [s.name, s.email, s.serie, s.city || "", s.school || "", s.registeredAt, s.hasPass ? "OUI" : "NON", s.operator || "", s.status].map(cell).join(","));
+  const headers = ["Nom", "Email", "Serie", "Ville", "Lycee", "WhatsApp", "Inscription", "Pass_Annuel_1000F", "Operateur", "Statut"];
+  const rows = allStudents.map(s => [s.name, s.email, s.serie, s.city || "", s.school || "", s.phone || "", s.registeredAt, s.hasPass ? "OUI" : "NON", s.operator || "", s.status].map(cell).join(","));
   const csv = "\uFEFF" + [headers.map(cell).join(","), ...rows].join("\r\n");
   const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
   const link = document.createElement("a");

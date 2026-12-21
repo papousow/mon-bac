@@ -273,7 +273,7 @@ async function sbOnRegister(v) {
   try {
     const data = await sbWithCaptcha(meta => sbRaw("/auth/v1/signup", {
       method: "POST",
-      body: { email: v.email, password: v.password, data: { full_name: v.name, first_name: v.firstName, last_name: v.lastName, serie: v.serie, city: v.city, school: v.school, terms_version: TERMS_VERSION }, ...(meta ? { gotrue_meta_security: meta } : {}) }
+      body: { email: v.email, password: v.password, data: { serie: v.serie, terms_version: TERMS_VERSION }, ...(meta ? { gotrue_meta_security: meta } : {}) }
     }));
     const user = data && (data.user || (data.id ? data : null));
     if (user && Array.isArray(user.identities) && user.identities.length === 0) {
@@ -378,6 +378,7 @@ async function sbSignOut() {
   sbStopAdminWatch();
   sbStopHeartbeat();
   if (s) { try { await sbRaw("/auth/v1/logout", { method: "POST", token: s.access_token }); } catch (e) { /* déjà déconnecté */ } }
+  sbLoadPreview();
 }
 
 // ---------- Présence : le « En ligne » de l'admin ----------
@@ -439,6 +440,8 @@ function sbBuildUser(me) {
     serie: me.isAdmin ? "ADMIN" : (p.serie || ""),
     city: p.city || "",
     school: p.school || "",
+    fullName: p.full_name || "",
+    phone: p.phone || "",
     hasPass: !!(me.isAdmin || me.passUntil),
     passUntil: me.passUntil || "",
     isAdmin: me.isAdmin,
@@ -550,7 +553,7 @@ async function sbLoadAdminData() {
     const ap = activePass.get(p.id);
     const lp = lastPay.get(p.id);
     return {
-      id: p.id, name: p.full_name || p.email || "—", email: p.email || "", serie: p.serie || "—", city: p.city || "", school: p.school || "",
+      id: p.id, name: p.full_name || p.email || "—", email: p.email || "", serie: p.serie || "—", city: p.city || "", school: p.school || "", phone: p.phone || "",
       lastSeen: p.last_seen_at ? (Date.parse(p.last_seen_at) || 0) : 0,
       registeredAt: String(p.created_at || "").slice(0, 10),
       hasPass: !!ap,
@@ -777,18 +780,21 @@ function sbProfileGateOpen() {
 async function sbProfileSubmit(e) {
   e.preventDefault();
   const serie = document.getElementById("pf-serie").value;
-  const city = document.getElementById("pf-city").value.trim();
-  const school = document.getElementById("pf-school").value.trim();
+  const city = document.getElementById("pf-city").value.trim().replace(/\s+/g, " ");
+  const school = document.getElementById("pf-school").value.trim().replace(/\s+/g, " ");
   const box = document.getElementById("pf-alert");
   const fail = m => { box.textContent = m; box.classList.remove("hidden", "success"); };
   if (!SERIES_LIST.some(x => x.code === serie)) { fail("Choisis ta série."); return; }
-  if (city.length < 2) { fail("Écris le nom de ta ville."); return; }
-  if (school.length < 2) { fail("Écris le nom de ton lycée (ou « Candidat libre »)."); return; }
+  // v62 : ville et lycée sont facultatifs ; s'ils sont remplis, ils doivent avoir au moins 2 lettres.
+  if (city && city.length < 2) { fail("Écris le nom de ta ville en entier, ou laisse la case vide."); return; }
+  if (school && school.length < 2) { fail("Écris le nom de ton lycée en entier, ou laisse la case vide."); return; }
   const btn = document.getElementById("pf-submit");
   btn.disabled = true;
   try {
-    await sbApi("/rest/v1/rpc/complete_my_profile", { method: "POST", body: { p_serie: serie, p_city: city, p_school: school } });
-    currentUser.serie = serie; currentUser.city = city; currentUser.school = school;
+    await sbApi("/rest/v1/rpc/update_my_profile", { method: "POST", body: { p_serie: serie, p_city: city || null, p_school: school || null } });
+    currentUser.serie = serie;
+    if (city) currentUser.city = city;
+    if (school) currentUser.school = school;
     closeModal("profile-modal");
     enterApp();
   } catch (err) {
@@ -798,6 +804,117 @@ async function sbProfileSubmit(e) {
 function sbProfileDecline() {
   closeModal("profile-modal");
   logoutUser();
+}
+
+// ---------- v62 : carte « Complète ton profil » (facultative) ----------
+// Seuls les champs encore vides sont demandés. L'élève peut dire « Plus tard » : on s'en souvient 7 jours sur cet appareil.
+const SB_PC_LATER_MS = 7 * 24 * 3600 * 1000;
+function sbPcKey() { return "monbac_pc_later_" + (currentUser && currentUser.id || ""); }
+function sbPcPostponed() {
+  try { const t = Number(localStorage.getItem(sbPcKey()) || 0); return t && Date.now() - t < SB_PC_LATER_MS; } catch (e) { return false; }
+}
+// Numéro du Mali : 8 chiffres → +223…. Autre pays : l'élève écrit son indicatif (+… ou 00…).
+function sbNormalizePhone(raw) {
+  const t = String(raw || "").trim();
+  if (!t) return "";
+  if (!/^[0-9+ ().-]+$/.test(t)) return null;
+  let d = t.replace(/[^0-9]/g, "");
+  if (t.startsWith("+")) return d.length >= 8 && d.length <= 15 ? "+" + d : null;
+  if (d.startsWith("00")) { d = d.slice(2); return d.length >= 8 && d.length <= 15 ? "+" + d : null; }
+  if (d.startsWith("223") && d.length === 11) return "+" + d;
+  if (d.length === 8) return "+223" + d;
+  return null;
+}
+function sbProfileCardRefresh() {
+  const card = document.getElementById("profile-card");
+  if (!card) return;
+  const u = currentUser;
+  if (!SB.on || !u || u.isAdmin || !u.serie) { card.classList.add("hidden"); return; }
+  const need = { name: !u.fullName, city: !u.city, school: !u.school, phone: !u.phone };
+  const show = (id, on) => { const el = document.getElementById(id); if (el) el.classList.toggle("hidden", !on); };
+  show("pc-row-name", need.name); show("pc-row-city", need.city); show("pc-row-school", need.school); show("pc-row-phone", need.phone);
+  const any = need.name || need.city || need.school || need.phone;
+  card.classList.toggle("hidden", !any || sbPcPostponed());
+}
+async function sbProfileCardSubmit(e) {
+  e.preventDefault();
+  const box = document.getElementById("pc-alert");
+  const fail = m => { box.textContent = m; box.classList.remove("hidden", "success"); };
+  box.classList.add("hidden");
+  const val = id => { const el = document.getElementById(id); return el && !el.closest(".hidden") ? el.value.trim().replace(/\s+/g, " ") : ""; };
+  const first = val("pc-first"), last = val("pc-last"), city = val("pc-city"), school = val("pc-school");
+  const rawPhone = val("pc-phone");
+  if (!first && !last && !city && !school && !rawPhone) { fail("Écris au moins une information, ou appuie sur « Plus tard »."); return; }
+  if (city && city.length < 2) { fail("Écris le nom de ta ville en entier."); return; }
+  if (school && school.length < 2) { fail("Écris le nom de ton lycée en entier."); return; }
+  let phone = "";
+  if (rawPhone) {
+    phone = sbNormalizePhone(rawPhone);
+    if (phone === null) { fail("Numéro non valable. Pour le Mali, écris les 8 chiffres (ex : 70 00 00 00). Pour un autre pays, commence par + et l'indicatif."); return; }
+  }
+  const btn = document.getElementById("pc-save");
+  btn.disabled = true;
+  try {
+    await sbApi("/rest/v1/rpc/update_my_profile", { method: "POST", body: { p_first: first || null, p_last: last || null, p_city: city || null, p_school: school || null, p_phone: phone || null } });
+    if (first || last) { currentUser.fullName = (first + " " + last).trim(); currentUser.name = currentUser.fullName; }
+    if (city) currentUser.city = city;
+    if (school) currentUser.school = school;
+    if (phone) currentUser.phone = phone;
+    document.getElementById("form-profile-card").reset();
+    sbProfileCardRefresh();
+    if (typeof updateTopbarUI === "function") updateTopbarUI();
+  } catch (err) {
+    fail(err.network ? err.message : "Impossible d'enregistrer pour le moment. Réessaie dans un instant.");
+  } finally { btn.disabled = false; }
+}
+function sbProfileCardLater() {
+  try { localStorage.setItem(sbPcKey(), String(Date.now())); } catch (e) { /* stockage bloqué : la carte revient à la prochaine visite */ }
+  const card = document.getElementById("profile-card");
+  if (card) card.classList.add("hidden");
+}
+
+// ---------- v62 : aperçu avant inscription (chiffres réels, lus sans compte) ----------
+// Une seule petite requête ; si elle échoue, l'aperçu reste caché et rien d'autre n'est touché.
+async function sbLoadPreview() {
+  if (!SB.on || SB.previewLoaded || SB.previewBusy) return;
+  SB.previewBusy = true;
+  try {
+    const d = await sbRaw("/rest/v1/rpc/public_preview", { method: "POST", body: {}, timeout: 8000 });
+    if (!d || !Array.isArray(d.series) || !d.series.length) return;
+    const box = document.getElementById("auth-preview");
+    const grid = document.getElementById("ap-grid");
+    if (!box || !grid) return;
+    const fr = n => Number(n || 0).toLocaleString("fr-FR");
+    const order = typeof SERIES_LIST !== "undefined" ? SERIES_LIST.map(x => x.code) : [];
+    const rows = d.series.filter(r => r && r.serie && order.indexOf(r.serie) >= 0).sort((a, b) => order.indexOf(a.serie) - order.indexOf(b.serie));
+    if (!rows.length) return;
+    grid.textContent = "";
+    rows.forEach(r => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "ap-chip"; b.setAttribute("role", "listitem"); b.dataset.serie = r.serie;
+      const st = document.createElement("strong"); st.textContent = r.serie;
+      const sp = document.createElement("span");
+      sp.textContent = fr(r.fiches) + " sujets et exercices" + (r.corriges ? " • " + fr(r.corriges) + (Number(r.corriges) > 1 ? " corrigés" : " corrigé") : "");
+      b.append(st, sp);
+      b.addEventListener("click", () => sbPreviewPick(r.serie));
+      grid.appendChild(b);
+    });
+    const sub = document.getElementById("ap-sub");
+    if (sub) sub.textContent = fr(d.total) + " sujets, exercices et cours déjà en ligne, dont " + fr(d.corriges) + " avec leur corrigé. Tout est gratuit pour les inscrits.";
+    const big = document.querySelector('.auth-stats-row .counter[data-target="450"]');
+    if (big && Number(d.total) > 0) { big.dataset.target = String(d.total); big.textContent = String(d.total); }
+    box.classList.remove("hidden");
+    SB.previewLoaded = true;
+  } catch (e) { /* aperçu facultatif */ } finally { SB.previewBusy = false; }
+}
+function sbPreviewPick(serie) {
+  const sel = document.getElementById("reg-serie");
+  if (typeof showAuthForm === "function") showAuthForm("register");
+  if (sel) sel.value = serie;
+  const form = document.getElementById("form-register");
+  if (form && form.scrollIntoView) form.scrollIntoView({ block: "center", behavior: "smooth" });
+  const em = document.getElementById("reg-email");
+  if (em) { try { em.focus({ preventScroll: true }); } catch (e) { em.focus(); } }
 }
 
 // ---------- Démarrage ----------
@@ -813,6 +930,8 @@ function sbApplyUi() {
   const $ = id => document.getElementById(id);
   const pf = $("form-profile"); if (pf) pf.addEventListener("submit", sbProfileSubmit);
   const pd = $("pf-decline"); if (pd) pd.addEventListener("click", sbProfileDecline);
+  const pcf = $("form-profile-card"); if (pcf) pcf.addEventListener("submit", sbProfileCardSubmit);
+  const pcl = $("pc-later"); if (pcl) pcl.addEventListener("click", sbProfileCardLater);
   const google = $("btn-google-signin");
   if (google && SB.google) {
     // Vrai bouton Google : on remplace l'ancien bouton (ancien mode hors ligne) pour retirer son ancien comportement.
@@ -938,7 +1057,7 @@ async function sbBoot() {
     return;
   }
   const saved = sbLoadSession();
-  if (!saved) { sbBootDone(); resetAuthForms(); sbCaptchaEnsure("register"); return; }
+  if (!saved) { sbBootDone(); resetAuthForms(); sbCaptchaEnsure("register"); sbLoadPreview(); return; }
   SB.session = saved;
   try {
     await sbEnterApp();

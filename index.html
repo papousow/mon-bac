@@ -19,7 +19,7 @@
   <!-- Polices : chargées sans bloquer l'affichage (la page de connexion apparaît tout de suite avec les polices du téléphone, puis les polices MON BAC prennent le relais). -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap"></noscript>
-  <link rel="stylesheet" href="styles.css?v=61" />
+  <link rel="stylesheet" href="styles.css?v=62" />
   <link rel="stylesheet" href="modern.css?v=53" />
   <link rel="icon" type="image/png" href="favicon.png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -112,6 +112,14 @@
           </div>
         </div>
 
+        <!-- Aperçu avant inscription (v62) : chiffres réels par série, lus sans compte. Aucun contenu de sujet. -->
+        <section id="auth-preview" class="auth-preview hidden" aria-label="Ce que contient MON BAC, par série">
+          <h3 class="ap-title">Ce que tu trouves dans MON BAC</h3>
+          <p class="ap-sub" id="ap-sub"></p>
+          <div class="ap-grid" id="ap-grid" role="list"></div>
+          <p class="ap-hint">Touche ta série : elle se choisit toute seule dans l'inscription.</p>
+        </section>
+
         <div class="auth-stats-row">
           <div class="stat-box">
             <strong class="counter" data-target="9">9</strong>
@@ -160,20 +168,10 @@
 
         <div id="auth-alert" class="auth-alert hidden"></div>
 
-        <!-- Formulaire Inscription -->
+        <!-- Formulaire Inscription (v62 : série, e-mail, mot de passe ; le reste se complète après la connexion) -->
         <form id="form-register" class="auth-form" autocomplete="off">
-          <div class="form-row">
-            <div class="form-group">
-              <label>Nom</label>
-              <input type="text" id="reg-lastname" placeholder="Ex : Traoré" required autocomplete="off" />
-            </div>
-            <div class="form-group">
-              <label>Prénom</label>
-              <input type="text" id="reg-firstname" placeholder="Ex : Aminata" required autocomplete="off" />
-            </div>
-          </div>
           <div class="form-group">
-              <label for="reg-serie">Série du Bac</label>
+              <label for="reg-serie">Ta série du Bac</label>
               <select id="reg-serie" required>
                 <option value="TSECO">TSECO (Économie)</option>
                 <option value="TSE">TSE (Sciences Exactes)</option>
@@ -185,15 +183,6 @@
                 <option value="STI">STI (Techniques industrielles)</option>
                 <option value="BAC-PRO">BAC-PRO (Bac professionnel)</option>
               </select>
-          </div>
-          <div class="form-group">
-            <label for="reg-city">Ville</label>
-            <input type="text" id="reg-city" list="dl-villes" placeholder="Ex : Bamako" required autocomplete="off" autocapitalize="words" maxlength="80" />
-          </div>
-          <div class="form-group">
-            <label for="reg-school">Lycée</label>
-            <input type="text" id="reg-school" list="dl-lycees" placeholder="Ex : Lycée Askia Mohamed" required autocomplete="off" autocapitalize="words" maxlength="120" />
-            <p class="field-hint" id="reg-school-hint">Choisis dans la liste ou écris le nom de ton lycée. Candidat libre ? Écris « Candidat libre ».</p>
           </div>
           <datalist id="dl-villes"></datalist>
           <datalist id="dl-lycees"></datalist>
@@ -208,6 +197,7 @@
               <button type="button" class="pw-toggle" data-pw="reg-password" aria-label="Afficher le mot de passe" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-eye"/></svg></button>
             </div>
           </div>
+          <p class="field-hint reg-later">Ton nom, ta ville et ton lycée : tu les ajoutes après, en 20 secondes (facultatif).</p>
           <label class="terms-check">
             <input type="checkbox" id="reg-terms" required />
             <span>J'ai lu et j'accepte les <a href="#" onclick="openTerms(event)">conditions d'utilisation</a> de MON BAC.</span>
@@ -361,7 +351,7 @@
       <div class="modal-header">
         <h3 id="profile-title">Complète ton profil</h3>
       </div>
-      <p class="modal-sub">Dernière étape : dis-nous ta série, ta ville et ton lycée, pour que MON BAC t'affiche les bons sujets.</p>
+      <p class="modal-sub">Dernière étape : choisis ta série, pour que MON BAC t'affiche les bons sujets. Ta ville et ton lycée sont facultatifs.</p>
       <form id="form-profile" novalidate>
         <div id="pf-alert" class="auth-alert hidden" role="alert"></div>
         <div class="form-group">
@@ -381,11 +371,11 @@
         </div>
         <div class="form-group">
           <label for="pf-city">Ville</label>
-          <input type="text" id="pf-city" list="dl-villes" placeholder="Ex : Bamako" required autocomplete="off" autocapitalize="words" maxlength="80" />
+          <input type="text" id="pf-city" list="dl-villes" placeholder="Ex : Bamako (facultatif)" autocomplete="off" autocapitalize="words" maxlength="80" />
         </div>
         <div class="form-group">
           <label for="pf-school">Lycée</label>
-          <input type="text" id="pf-school" list="dl-lycees" placeholder="Ex : Lycée Askia Mohamed" required autocomplete="off" autocapitalize="words" maxlength="120" />
+          <input type="text" id="pf-school" list="dl-lycees" placeholder="Ex : Lycée Askia Mohamed (facultatif)" autocomplete="off" autocapitalize="words" maxlength="120" />
           <p class="field-hint">Candidat libre ? Écris « Candidat libre ».</p>
         </div>
         <button type="submit" class="btn-primary-full" id="pf-submit">Enregistrer et continuer</button>
@@ -654,6 +644,42 @@
 
     <!-- ==================== VUE 1 : ANNALES DU BAC ==================== -->
     <main id="view-catalog" class="container main-section">
+      <!-- Carte « Complète ton profil » (v62) : facultatif, seuls les champs encore vides sont demandés -->
+      <section id="profile-card" class="profile-card hidden" aria-labelledby="pc-title">
+        <div class="pc-head">
+          <h3 id="pc-title">Complète ton profil</h3>
+          <button type="button" class="pc-close" id="pc-later" aria-label="Plus tard">Plus tard</button>
+        </div>
+        <p class="pc-sub">Facultatif, et seuls les champs encore vides sont demandés. Ces informations restent privées : seule l'administration de MON BAC les voit, jamais les autres élèves.</p>
+        <form id="form-profile-card" novalidate>
+          <div id="pc-alert" class="auth-alert hidden" role="alert"></div>
+          <div class="form-row" id="pc-row-name">
+            <div class="form-group">
+              <label for="pc-first">Prénom</label>
+              <input type="text" id="pc-first" placeholder="Ex : Aminata" autocomplete="off" autocapitalize="words" maxlength="60" />
+            </div>
+            <div class="form-group">
+              <label for="pc-last">Nom</label>
+              <input type="text" id="pc-last" placeholder="Ex : Traoré" autocomplete="off" autocapitalize="words" maxlength="60" />
+            </div>
+          </div>
+          <div class="form-group" id="pc-row-city">
+            <label for="pc-city">Ville</label>
+            <input type="text" id="pc-city" list="dl-villes" placeholder="Ex : Bamako" autocomplete="off" autocapitalize="words" maxlength="80" />
+          </div>
+          <div class="form-group" id="pc-row-school">
+            <label for="pc-school">Lycée</label>
+            <input type="text" id="pc-school" list="dl-lycees" placeholder="Ex : Lycée Askia Mohamed" autocomplete="off" autocapitalize="words" maxlength="120" />
+            <p class="field-hint">Candidat libre ? Écris « Candidat libre ».</p>
+          </div>
+          <div class="form-group" id="pc-row-phone">
+            <label for="pc-phone">Numéro WhatsApp</label>
+            <input type="tel" id="pc-phone" inputmode="tel" placeholder="Ex : 70 00 00 00" autocomplete="off" maxlength="30" />
+            <p class="field-hint">Numéro du Mali : 8 chiffres. Un numéro d'un autre pays : écris-le avec son indicatif (+…).</p>
+          </div>
+          <button type="submit" class="btn-primary-full" id="pc-save">Enregistrer</button>
+        </form>
+      </section>
       <section class="hero-banner hero-catalog">
         <div>
           <span class="pill-gold">Sujets du Bac malien • 1978 – 2025</span>
@@ -1351,9 +1377,9 @@
 
   <script src="data.js?v=51"></script>
   <script src="config.js?v=51"></script>
-  <script src="supabase.js?v=61"></script>
+  <script src="supabase.js?v=62"></script>
   <script src="bac2027.js?v=59"></script>
-  <script src="app.js?v=57"></script>
+  <script src="app.js?v=62"></script>
   <script src="lot.js?v=51"></script>
   <script src="modern.js?v=54"></script>
   <script src="partage.js?v=60"></script>
