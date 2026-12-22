@@ -2927,3 +2927,14 @@ html.mbv-lock, html.mbv-lock body { overflow: hidden; }
 .pc-sub { margin: 0.2rem 0 0.8rem; font-size: 0.88rem; line-height: 1.5; color: var(--slate-600); }
 .profile-card .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
 @media (max-width: 420px) { .profile-card .form-row { gap: 0.5rem; } .profile-card .form-group { margin-bottom: 0.7rem; } }
+
+/* ---- Paiement en ligne (Chariow) ---- */
+.chariow-note { margin: 0.6rem 0 0; font-size: 0.84rem; line-height: 1.45; color: var(--slate-600); text-align: center; }
+.chariow-error { margin: 0.7rem 0 0; font-size: 0.88rem; line-height: 1.45; font-weight: 600; color: #b91c1c; }
+.chariow-error.hidden { display: none; }
+.pay-manual { margin-top: 1rem; border-top: 1px solid var(--slate-200); padding-top: 0.4rem; }
+.pay-manual > summary { cursor: pointer; padding: 0.6rem 0; font-size: 0.88rem; font-weight: 700; color: var(--slate-600); }
+.chariow-notice { position: fixed; left: 50%; bottom: calc(1rem + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 3000; width: min(92vw, 460px); box-sizing: border-box; display: flex; align-items: center; gap: 0.7rem; padding: 0.85rem 1rem; border-radius: 12px; background: #1e293b; color: #fff; font-size: 0.92rem; line-height: 1.4; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3); }
+.chariow-notice.done { background: #166534; }
+.chariow-notice span { flex: 1; }
+.chariow-notice button { border: 0; background: none; color: inherit; font-size: 1.4rem; line-height: 1; padding: 0.3rem; cursor: pointer; }
