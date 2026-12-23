@@ -19,7 +19,7 @@
   <!-- Polices : chargées sans bloquer l'affichage (la page de connexion apparaît tout de suite avec les polices du téléphone, puis les polices MON BAC prennent le relais). -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap"></noscript>
-  <link rel="stylesheet" href="styles.css?v=62" />
+  <link rel="stylesheet" href="styles.css?v=63" />
   <link rel="stylesheet" href="modern.css?v=53" />
   <link rel="icon" type="image/png" href="favicon.png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -429,7 +429,7 @@
           <li>Le Pass Annuel ouvre la rubrique « Objectif BAC 2027 » : pour chaque série et matière disponibles, le classement complet des chapitres selon leur fréquence dans les sujets du Bac déjà passés, avec ce que demande chaque sujet et ce qu'il faut retenir. Un chapitre est ouvert à tous à titre d'exemple.</li>
           <li>« Objectif BAC 2027 » est un comptage des sujets passés. Il n'annonce pas et ne garantit pas les sujets du Bac 2027. Son contenu est ajouté série par série : avant de payer, vérifiez que votre série et votre matière y figurent.</li>
           <li>Le Pass Annuel coûte 1 000 FCFA et reste valable 12 mois à partir de son activation, sur tous les appareils où vous êtes connecté à votre compte. Il donne accès aux chapitres ajoutés pendant ces 12 mois.</li>
-          <li>Le paiement se fait par Mobile Money (Orange Money, Wave) ou par carte, selon les moyens proposés dans l'application. Les frais éventuels de l'opérateur restent à votre charge.</li>
+          <li>Le paiement se fait par Mobile Money (Orange Money, Moov Money), selon les moyens proposés au moment du paiement, sur la page de paiement de Chariow, un service de paiement tiers. Les frais éventuels de l'opérateur restent à votre charge.</li>
           <li>Le Pass est personnel et ne peut pas être transféré. Le prix peut changer, sans effet sur les Pass déjà payés.</li>
         </ul>
 
@@ -1327,31 +1327,47 @@
         </div>
         <div id="pay-availability" class="pay-availability" role="status"></div>
 
-        <form id="form-payment" onsubmit="processPayment(event)">
-          <label class="field-label">Choisissez votre moyen de paiement Mobile Money :</label>
-          <div class="payment-methods-grid">
-            <label class="pay-method selected">
-              <input type="radio" name="pay_operator" value="Orange Money Mali" checked />
-              <img class="pay-logo" src="logos/orange-money.png?v=51" alt="" width="112" height="31" /><span>Orange Money</span>
-            </label>
-            <label class="pay-method">
-              <input type="radio" name="pay_operator" value="Wave Mali" />
-              <img class="pay-logo" src="logos/wave.png?v=51" alt="" width="36" height="36" /><span>Wave</span>
-            </label>
-            <label class="pay-method">
-              <input type="radio" name="pay_operator" value="Carte Bancaire" />
-              <span>💳 Carte Visa/MC</span>
-            </label>
-          </div>
+        <div id="pay-forms">
+          <!-- v63 : paiement en ligne par Chariow (affiché seulement quand il est ouvert, voir config.js) -->
+          <form id="form-pay-online" class="hidden" onsubmit="payOnline(event)">
+            <p class="pay-online-title">Paie 1 000 FCFA par Orange Money ou Moov Money</p>
+            <div class="pay-ops">
+              <img class="pay-logo" src="logos/orange-money.png?v=51" alt="Orange Money" width="112" height="31" />
+              <span class="pay-op-moov">Moov Money</span>
+            </div>
+            <div class="form-group">
+              <label for="pay-phone-online">Numéro Orange Money ou Moov Money (+223)</label>
+              <input type="tel" id="pay-phone-online" inputmode="tel" autocomplete="tel" placeholder="Ex : 76 12 34 56" required />
+            </div>
+            <button type="submit" class="btn-gold-full">Payer 1 000 FCFA</button>
+            <p class="terms-note">Tu paies sur la page de paiement de Chariow. Ton Pass s'active tout seul dès que le paiement est confirmé. En payant, vous acceptez les <a href="#" onclick="openTerms(event)">conditions d'utilisation</a> (articles 4 et 5 : Pass Annuel et remboursement).</p>
+          </form>
+          <button type="button" id="pay-help-toggle" class="pay-help-toggle hidden" aria-expanded="false" onclick="payToggleHelp()">J'ai payé mais mon Pass n'est pas actif</button>
 
-          <div class="form-group">
-            <label>Numéro Mobile Money (+223)</label>
-            <input type="tel" id="pay-phone" placeholder="Ex : 76 12 34 56" required />
-          </div>
+          <div id="pay-manual">
+            <form id="form-payment" onsubmit="processPayment(event)">
+              <label class="field-label">Choisissez votre moyen de paiement Mobile Money :</label>
+              <div class="payment-methods-grid">
+                <label class="pay-method selected">
+                  <input type="radio" name="pay_operator" value="Orange Money Mali" checked />
+                  <img class="pay-logo" src="logos/orange-money.png?v=51" alt="" width="112" height="31" /><span>Orange Money</span>
+                </label>
+                <label class="pay-method">
+                  <input type="radio" name="pay_operator" value="Moov Money Mali" />
+                  <span class="pay-op-moov">Moov Money</span>
+                </label>
+              </div>
 
-          <button type="submit" class="btn-gold-full">Payer 1 000 FCFA et ouvrir Objectif BAC 2027</button>
-          <p class="terms-note">En payant, vous acceptez les <a href="#" onclick="openTerms(event)">conditions d'utilisation</a> (articles 4 et 5 : Pass Annuel et remboursement).</p>
-        </form>
+              <div class="form-group">
+                <label>Numéro Mobile Money (+223)</label>
+                <input type="tel" id="pay-phone" placeholder="Ex : 76 12 34 56" required />
+              </div>
+
+              <button type="submit" class="btn-gold-full">Payer 1 000 FCFA et ouvrir Objectif BAC 2027</button>
+              <p class="terms-note">En payant, vous acceptez les <a href="#" onclick="openTerms(event)">conditions d'utilisation</a> (articles 4 et 5 : Pass Annuel et remboursement).</p>
+            </form>
+          </div>
+        </div>
       </div>
 
       <div id="payment-receipt-view" class="hidden receipt-box">
@@ -1359,7 +1375,7 @@
         <h3>Paiement Validé — Pass Annuel Activé !</h3>
         <p>Félicitations ! Objectif BAC 2027 est ouvert pour 12 mois.</p>
         <div class="receipt-details" id="receipt-details"></div>
-        <button type="button" class="btn-primary-full" onclick="closeModal('payment-modal'); switchMainView('bac2027')">Ouvrir Objectif BAC 2027</button>
+        <button type="button" id="receipt-open" class="btn-primary-full" onclick="closeModal('payment-modal'); switchMainView('bac2027')">Ouvrir Objectif BAC 2027</button>
       </div>
     </div>
   </div>
@@ -1377,9 +1393,9 @@
 
   <script src="data.js?v=51"></script>
   <script src="config.js?v=51"></script>
-  <script src="supabase.js?v=62"></script>
+  <script src="supabase.js?v=63"></script>
   <script src="bac2027.js?v=59"></script>
-  <script src="app.js?v=62"></script>
+  <script src="app.js?v=63"></script>
   <script src="lot.js?v=51"></script>
   <script src="modern.js?v=54"></script>
   <script src="partage.js?v=60"></script>

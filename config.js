@@ -13,5 +13,8 @@ const SUPABASE_CONFIG = {
   captchaSiteKey: "",
   // Connexion avec Google : mettre true SEULEMENT après avoir activé « Google » dans Supabase
   // (Authentication > Sign In / Providers > Google). Le secret client Google se saisit seulement dans Supabase, jamais ici.
-  googleLogin: true
+  googleLogin: true,
+  // Paiement en ligne du Pass par Chariow : mettre true SEULEMENT après un vrai paiement de test réussi
+  // (clé et secret Chariow saisis dans Supabase > Edge Functions > Secrets, jamais ici).
+  onlinePay: false
 };

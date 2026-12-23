@@ -2927,3 +2927,12 @@ html.mbv-lock, html.mbv-lock body { overflow: hidden; }
 .pc-sub { margin: 0.2rem 0 0.8rem; font-size: 0.88rem; line-height: 1.5; color: var(--slate-600); }
 .profile-card .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
 @media (max-width: 420px) { .profile-card .form-row { gap: 0.5rem; } .profile-card .form-group { margin-bottom: 0.7rem; } }
+
+/* ==================== v63 : paiement en ligne (Chariow) ==================== */
+.pay-online-title { font-size: 0.95rem; font-weight: 800; color: var(--ink-800); margin: 0.2rem 0 0.6rem; text-align: center; }
+.pay-ops { display: flex; align-items: center; justify-content: center; gap: 1rem; padding: 0.7rem; border: 1.5px solid var(--slate-200); border-radius: 10px; margin-bottom: 0.9rem; }
+.pay-op-moov { font-weight: 800; font-size: 0.95rem; color: var(--ink-800); }
+.pay-method .pay-op-moov { font-size: 0.86rem; }
+.pay-help-toggle { display: block; width: 100%; margin: 0.9rem 0 0; padding: 0.65rem 0.8rem; background: none; border: 1.5px dashed var(--slate-300); border-radius: 10px; font-family: inherit; font-size: 0.85rem; font-weight: 700; color: var(--slate-600); cursor: pointer; }
+.pay-help-toggle[aria-expanded="true"] { border-style: solid; color: var(--ink-800); }
+#pay-manual { margin-top: 0.8rem; }

@@ -2401,7 +2401,7 @@ function renderAdminAnalytics() {
     `;
   }).join("");
 
-  const operators = ["Orange Money Mali", "Wave Mali", "Carte Bancaire"];
+  const operators = ["Orange Money Mali", "Moov Money Mali", "Chariow"];
   const paidTotal = Math.max(allTransactions.length, 1);
   document.getElementById("chart-operators-bars").innerHTML = operators.map(op => {
     const count = allTransactions.filter(t => t.operator === op).length;
@@ -2646,6 +2646,7 @@ function openModal(id) {
   if (id === "payment-modal") {
     document.getElementById("payment-form-view").classList.remove("hidden");
     document.getElementById("payment-receipt-view").classList.add("hidden");
+    if (typeof sbPaySetup === "function") sbPaySetup();
     bac27PreparePayment();
   }
   if (id === "terms-modal") renderTermsContact();

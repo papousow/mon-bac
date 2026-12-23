@@ -422,7 +422,7 @@ function bac27PassEnd() {
 
 // ---------- Fenêtre de paiement : on ne vend le Pass que si un rapport existe pour la série de l'élève ----------
 function bac27PreparePayment() {
-  const form = document.getElementById("form-payment");
+  const form = document.getElementById("pay-forms") || document.getElementById("form-payment");
   const box = document.getElementById("pay-availability");
   const offer = document.querySelector("#payment-form-view .pass-offer-box");
   if (!form || !box) return;

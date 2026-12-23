@@ -11,6 +11,7 @@ const SB = { configured: false, on: false, url: "", key: "", session: null, me: 
   SB.on = SB.configured && c.enabled === true;
   SB_CAPTCHA.key = String(c.captchaSiteKey || "").trim();
   SB.google = SB.on && c.googleLogin === true;
+  SB.payOnline = SB.on && c.onlinePay === true; // v63 : paiement en ligne par Chariow (true seulement une fois testé)
 })();
 
 const SB_SESSION_KEY = "monbac_sb_session";
@@ -610,6 +611,7 @@ async function sbEnterApp() {
   sbStartMessages();
   sbStartAdminWatch();
   sbStartHeartbeat();
+  sbPayReturnCheck().catch(() => {});
 }
 
 // Quand le pass change (activé par l'admin, expiré, compte suspendu), l'écran se met à jour sans nouvelle connexion.
@@ -978,10 +980,7 @@ function sbApplyUi() {
     const box = document.createElement("div");
     box.id = "pay-sb-hint";
     box.className = "pay-number-box";
-    box.innerHTML = `<p class="pay-number-title">1) Envoie 1 000 FCFA par Mobile Money au numéro :</p>
-      <div class="pay-number-row"><strong id="pay-number">${esc(num)}</strong><button type="button" class="pay-copy" onclick="sbCopyPayNumber(this)">Copier</button></div>
-      <p class="pay-number-steps">2) Choisis ci-dessous le moyen utilisé et entre le numéro avec lequel tu as payé. 3) L'administration vérifie ton paiement et active ton Pass, en général dans la journée : tu es prévenu dans l'onglet Messagerie.</p>
-      <p class="pay-number-soon">Ce paiement par numéro est provisoire, en attendant un paiement sécurisé sur internet à travers un agrégateur agréé.</p>`;
+    box.innerHTML = sbPayHintHtml(false);
     const lab = document.querySelector("#form-payment .field-label");
     if (lab) { lab.textContent = "Moyen utilisé pour payer :"; lab.insertAdjacentElement("beforebegin", box); }
     else phone.closest(".form-group").insertAdjacentElement("beforebegin", box);
@@ -1019,6 +1018,7 @@ function sbWarmConnection() {
 function sbBootDone() { document.documentElement.classList.remove("sb-restoring"); }
 
 async function sbBoot() {
+  sbPayReturnCapture();
   sbWarmConnection();
   setTimeout(sbBootDone, 20000); // filet : si le serveur ne répond pas du tout, on montre la page de connexion plutôt que l'attente sans fin
   sbApplyUi();
@@ -1091,6 +1091,8 @@ async function sbProcessPayment(e) {
     sbLoadMessages().catch(() => {});
     const ref = "TX-" + String(pay.id).slice(0, 8).toUpperCase();
     const view = document.getElementById("payment-receipt-view");
+    const openBtn = document.getElementById("receipt-open");
+    if (openBtn) openBtn.classList.remove("hidden");
     view.querySelector(".receipt-check").textContent = "⏳";
     view.querySelector("h3").textContent = "Demande envoyée";
     view.querySelector("p").textContent = "L'administration vérifie ton paiement et active ton Pass Annuel, en général dans la journée. Tu seras prévenu dans l'onglet Messagerie, et Objectif BAC 2027 s'ouvrira sans rien faire de plus.";
@@ -1116,6 +1118,156 @@ async function sbProcessPayment(e) {
     btn.disabled = false;
     btn.textContent = label;
   }
+}
+
+// ---------- v63 : paiement en ligne par Chariow ----------
+// Le site ne reçoit jamais d'argent ni de clé : il demande à la fonction « chariow-checkout » (côté Supabase) une page de paiement,
+// puis y envoie l'élève. Le Pass est activé par la fonction « chariow-pulse », quand Chariow confirme le paiement.
+const SB_PAYRET_KEY = "monbac_pay_return";
+let sbPayReturnFlag = false;
+const sbEl = id => document.getElementById(id);
+const sbSleep = ms => new Promise(r => setTimeout(r, ms));
+
+function sbPayHintHtml(online) {
+  if (online) {
+    return `<p class="pay-number-title">Tu as payé sur Chariow et ton Pass n'est pas actif ?</p>
+      <p class="pay-number-steps">Choisis le moyen utilisé et entre le numéro avec lequel tu as payé. L'administration vérifie ton paiement et active ton Pass.</p>`;
+  }
+  const num = (typeof CONTACT !== "undefined" && (CONTACT.payNumber || CONTACT.whatsapp)) || "";
+  return `<p class="pay-number-title">1) Envoie 1 000 FCFA par Mobile Money au numéro :</p>
+      <div class="pay-number-row"><strong id="pay-number">${esc(num)}</strong><button type="button" class="pay-copy" onclick="sbCopyPayNumber(this)">Copier</button></div>
+      <p class="pay-number-steps">2) Choisis ci-dessous le moyen utilisé et entre le numéro avec lequel tu as payé. 3) L'administration vérifie ton paiement et active ton Pass, en général dans la journée : tu es prévenu dans l'onglet Messagerie.</p>
+      <p class="pay-number-soon">Ce paiement par numéro est provisoire, en attendant un paiement sécurisé sur internet à travers un agrégateur agréé.</p>`;
+}
+
+// À chaque ouverture de la fenêtre : paiement en ligne si ouvert, sinon paiement par numéro comme avant.
+function sbPaySetup() {
+  if (!SB.on) return;
+  const online = sbEl("form-pay-online"), tog = sbEl("pay-help-toggle"), man = sbEl("pay-manual");
+  if (!online || !tog || !man) return;
+  const on = !!(SB.payOnline && currentUser && !currentUser.isAdmin);
+  online.classList.toggle("hidden", !on);
+  tog.classList.toggle("hidden", !on);
+  man.classList.toggle("hidden", on);
+  tog.setAttribute("aria-expanded", "false");
+  const hint = sbEl("pay-sb-hint");
+  if (hint) hint.innerHTML = sbPayHintHtml(on);
+  const btn = document.querySelector("#form-payment button[type=submit]");
+  if (btn) btn.textContent = on ? "Prévenir l'administration" : "J'ai payé 1 000 FCFA : envoyer ma demande";
+}
+
+function payToggleHelp() {
+  const man = sbEl("pay-manual"), tog = sbEl("pay-help-toggle");
+  if (!man || !tog) return;
+  const open = man.classList.contains("hidden");
+  man.classList.toggle("hidden", !open);
+  tog.setAttribute("aria-expanded", open ? "true" : "false");
+  if (open && man.scrollIntoView) man.scrollIntoView({ block: "nearest" });
+}
+
+// Reçu / état du paiement dans la fenêtre : o = { check, title, text, details, open }
+function sbPayReceipt(o) {
+  const view = sbEl("payment-receipt-view");
+  view.querySelector(".receipt-check").textContent = o.check;
+  view.querySelector("h3").textContent = o.title;
+  view.querySelector("p").textContent = o.text;
+  sbEl("receipt-details").innerHTML = o.details || "";
+  const open = sbEl("receipt-open");
+  if (open) open.classList.toggle("hidden", !o.open);
+  sbEl("payment-form-view").classList.add("hidden");
+  view.classList.remove("hidden");
+}
+
+// Numéro malien : 8 chiffres, avec ou sans +223 / 00223 / 223.
+function sbPayPhone(raw) {
+  let d = String(raw || "").replace(/[\s().-]/g, "");
+  d = d.replace(/^(\+223|00223)/, "");
+  if (/^223\d{8}$/.test(d)) d = d.slice(3);
+  return /^[2-9]\d{7}$/.test(d) ? d : "";
+}
+
+async function payOnline(e) {
+  e.preventDefault();
+  if (!SB.on || !currentUser || currentUser.isAdmin || SB.payBusy) return;
+  const phone = sbPayPhone(sbEl("pay-phone-online").value);
+  if (!phone) { alert("Entre ton numéro malien à 8 chiffres, par exemple 76 12 34 56."); return; }
+  const btn = document.querySelector("#form-pay-online button[type=submit]");
+  const label = btn.textContent;
+  SB.payBusy = true;
+  btn.disabled = true;
+  btn.textContent = "Ouverture du paiement…";
+  let leaving = false;
+  try {
+    const out = await sbApi("/functions/v1/chariow-checkout", { method: "POST", body: { phone }, timeout: 30000 });
+    const url = out && out.url;
+    if (typeof url !== "string" || !/^https:\/\//i.test(url)) throw new Error("Le paiement en ligne n'a pas pu s'ouvrir. Réessaie dans un instant.");
+    leaving = true;
+    btn.textContent = "Redirection vers Chariow…";
+    location.href = url;
+  } catch (err) {
+    const d = err && err.data;
+    const code = d && typeof d === "object" ? d.code : "";
+    if (code === "deja_actif") sbRefreshAccess(true);
+    if (d && typeof d === "object" && code && typeof d.message === "string") alert(d.message);
+    else if (err && err.network) alert(err.message);
+    else if (err && err.status) alert("Le paiement en ligne n'est pas disponible pour le moment. Réessaie dans quelques minutes.");
+    else alert(err && err.message ? err.message : "Le paiement en ligne n'a pas pu s'ouvrir.");
+  } finally {
+    SB.payBusy = false;
+    if (!leaving) { btn.disabled = false; btn.textContent = label; }
+  }
+}
+// Retour arrière depuis la page de paiement : le bouton redevient utilisable.
+window.addEventListener("pageshow", ev => {
+  if (!ev.persisted) return;
+  const btn = document.querySelector("#form-pay-online button[type=submit]");
+  if (btn) { btn.disabled = false; btn.textContent = "Payer 1 000 FCFA"; }
+  SB.payBusy = false;
+});
+
+// Chariow renvoie l'élève sur « /?paiement=retour » : on garde l'information, on nettoie l'adresse, puis on suit l'activation.
+function sbPayReturnCapture() {
+  try {
+    const qs = new URLSearchParams(location.search);
+    if (qs.get("paiement") !== "retour") return;
+    sbPayReturnFlag = true;
+    try { sessionStorage.setItem(SB_PAYRET_KEY, "1"); } catch (e) { /* le drapeau mémoire suffit */ }
+    qs.delete("paiement");
+    const rest = qs.toString();
+    history.replaceState(null, "", location.pathname + (rest ? "?" + rest : "") + location.hash);
+  } catch (e) { /* sans effet : l'élève ouvre simplement le site */ }
+}
+async function sbPayReturnCheck() {
+  let flag = sbPayReturnFlag;
+  try { if (sessionStorage.getItem(SB_PAYRET_KEY)) { flag = true; sessionStorage.removeItem(SB_PAYRET_KEY); } } catch (e) { /* ignoré */ }
+  sbPayReturnFlag = false;
+  if (!flag || !currentUser || currentUser.isAdmin) return;
+  const modal = sbEl("payment-modal");
+  const showOk = () => {
+    const end = currentUser.passUntil ? new Date(currentUser.passUntil) : null;
+    const until = end && !isNaN(end) ? end.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : "";
+    sbPayReceipt({
+      check: "✅", title: "Paiement confirmé — Pass Annuel activé !", text: "Objectif BAC 2027 est ouvert pour 12 mois.", open: true,
+      details: `<strong>Candidat :</strong> ${esc(currentUser.name)} (${esc(currentUser.serie)})<br><strong>Forfait :</strong> Pass Annuel — Objectif BAC 2027 (12 mois)<br><strong>Montant :</strong> 1 000 FCFA${until ? `<br><strong>Valable jusqu'au :</strong> ${esc(until)}` : ""}`
+    });
+  };
+  openModal("payment-modal");
+  if (currentUser.hasPass) { showOk(); return; }
+  sbPayReceipt({ check: "⏳", title: "On vérifie ton paiement…", text: "Dès qu'il est confirmé, ton Pass Annuel s'active tout seul. Garde cette fenêtre ouverte.", open: false, details: "" });
+  for (let i = 0; i < 20; i++) {
+    await sbSleep(i === 0 ? 1500 : 4000);
+    if (modal.classList.contains("hidden")) return;
+    await sbRefreshAccess(true);
+    if (currentUser && currentUser.hasPass) { showOk(); return; }
+  }
+  if (modal.classList.contains("hidden")) return;
+  const digits = String((typeof CONTACT !== "undefined" && (CONTACT.whatsappDigits || CONTACT.whatsapp)) || "").replace(/\D/g, "");
+  const msg = `Bonjour MON BAC, j'ai payé 1 000 FCFA par Chariow pour le Pass Annuel (Objectif BAC 2027) mais mon Pass n'est pas actif. Nom : ${currentUser.name}. E-mail : ${currentUser.email}.`;
+  sbPayReceipt({
+    check: "⏳", title: "Paiement pas encore confirmé", open: false,
+    text: "Si tu as bien payé, ton Pass s'activera tout seul dès que Chariow confirme le paiement. Tu peux fermer cette fenêtre. S'il n'est toujours pas actif, écris-nous.",
+    details: digits ? `<a class="btn-link-big" href="https://wa.me/${digits}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Écrire à l'administration sur WhatsApp</a>` : ""
+  });
 }
 
 async function sbAdminReload() {
