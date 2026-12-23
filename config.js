@@ -14,7 +14,8 @@ const SUPABASE_CONFIG = {
   // Connexion avec Google : mettre true SEULEMENT après avoir activé « Google » dans Supabase
   // (Authentication > Sign In / Providers > Google). Le secret client Google se saisit seulement dans Supabase, jamais ici.
   googleLogin: true,
-  // Paiement en ligne du Pass par Chariow : mettre true SEULEMENT après un vrai paiement de test réussi
-  // (clé et secret Chariow saisis dans Supabase > Edge Functions > Secrets, jamais ici).
-  onlinePay: false
+  // Paiement en ligne du Pass par Chariow. true = bouton « Payer 1 000 FCFA » visible pour tous les élèves
+  // (ouvert le 23 déc. 2026 ; remettre false pour le fermer : le paiement par numéro prend alors le relais).
+  // Clé et secret Chariow : seulement dans Supabase > Edge Functions > Secrets, jamais ici.
+  onlinePay: true
 };
