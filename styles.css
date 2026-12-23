@@ -2936,3 +2936,11 @@ html.mbv-lock, html.mbv-lock body { overflow: hidden; }
 .pay-help-toggle { display: block; width: 100%; margin: 0.9rem 0 0; padding: 0.65rem 0.8rem; background: none; border: 1.5px dashed var(--slate-300); border-radius: 10px; font-family: inherit; font-size: 0.85rem; font-weight: 700; color: var(--slate-600); cursor: pointer; }
 .pay-help-toggle[aria-expanded="true"] { border-style: solid; color: var(--ink-800); }
 #pay-manual { margin-top: 0.8rem; }
+
+/* ==================== v69 : « Objectif BAC 2027 » attire l'œil toutes les 20 secondes (sans Pass seulement) ==================== */
+@keyframes b27-attract {
+  0%, 50%, 100% { transform: scale(1); box-shadow: 0 4px 12px rgba(var(--gold500-rgb), 0.3); }
+  25%, 75% { transform: scale(1.07); box-shadow: 0 0 0 5px rgba(var(--gold500-rgb), 0.5), 0 6px 22px rgba(var(--gold500-rgb), 0.8); }
+}
+.b27-attract { animation: b27-attract 1.6s ease-in-out 1; }
+@media (prefers-reduced-motion: reduce) { .b27-attract { animation: none; } }

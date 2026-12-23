@@ -29,6 +29,21 @@ function bac27AskPass() {
   openModal("payment-modal");
 }
 
+// v69 : toutes les 20 secondes, les boutons « Objectif BAC 2027 » font deux pulsations dorées pour attirer l'œil.
+// Seulement pour un élève connecté sans Pass, onglet visible, fenêtre de paiement fermée, et jamais si l'élève a demandé moins d'animations.
+function bac27Attract() {
+  try {
+    if (document.hidden || !bac27NeedsPass()) return;
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const m = document.getElementById("payment-modal");
+    if (m && !m.classList.contains("hidden")) return;
+    const els = ["btn-upgrade-banner", "drawer-pass-btn"].map(id => document.getElementById(id)).concat([...document.querySelectorAll(".nav-bac27")]).filter(Boolean);
+    els.forEach(e => { e.classList.remove("b27-attract"); void e.offsetWidth; e.classList.add("b27-attract"); });
+    setTimeout(() => els.forEach(e => e.classList.remove("b27-attract")), 1800);
+  } catch (e) { /* décoratif : sans effet si une erreur */ }
+}
+setTimeout(function bac27AttractLoop() { bac27Attract(); setTimeout(bac27AttractLoop, 20000); }, 6000);
+
 // Chargement (mode serveur). Un seul chargement à la fois ; en cas d'échec, un bouton « Réessayer ».
 function sbStartBac27() {
   if (typeof SB === "undefined" || !SB.on || !SB.session) return Promise.resolve();
