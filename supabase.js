@@ -1225,8 +1225,27 @@ window.addEventListener("pageshow", ev => {
   SB.payBusy = false;
 });
 
+// v64 : lien de test caché « /?payer=1 ». Il montre le paiement en ligne dans CET onglet seulement (sessionStorage),
+// pour le premier vrai paiement de test, tant que onlinePay est false pour tous les élèves. Il ne crée rien lui-même :
+// c'est toujours la fonction serveur chariow-checkout qui décide (jeton de l'élève, numéro, prix, Pass déjà actif).
+const SB_PAYTEST_KEY = "monbac_pay_test";
+function sbPayTestCapture() {
+  if (!SB.on) return;
+  try {
+    const qs = new URLSearchParams(location.search);
+    if (qs.get("payer") === "1") {
+      try { sessionStorage.setItem(SB_PAYTEST_KEY, "1"); } catch (e) { SB.payOnline = true; }
+      qs.delete("payer");
+      const rest = qs.toString();
+      history.replaceState(null, "", location.pathname + (rest ? "?" + rest : "") + location.hash);
+    }
+  } catch (e) { /* sans effet */ }
+  try { if (sessionStorage.getItem(SB_PAYTEST_KEY) === "1") SB.payOnline = true; } catch (e) { /* ignoré */ }
+}
+
 // Chariow renvoie l'élève sur « /?paiement=retour » : on garde l'information, on nettoie l'adresse, puis on suit l'activation.
 function sbPayReturnCapture() {
+  sbPayTestCapture();
   try {
     const qs = new URLSearchParams(location.search);
     if (qs.get("paiement") !== "retour") return;
