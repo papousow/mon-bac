@@ -11,6 +11,8 @@
   <meta name="theme-color" id="meta-theme-color" content="#022c22" />
   <!-- Thèmes (Émeraude, Océan, Nuit) : appliqués avant l'affichage, pour éviter tout clignotement -->
   <script src="theme.js?v=51"></script>
+  <!-- v66 : le compteur de visites se charge en premier (async, 2,7 Ko) : une visite est comptée même si la personne quitte avant la fin du chargement du site. -->
+  <script src="compteur.js?v=1" async></script>
   <!-- v41 : si une session est gardée sur cet appareil, on n'affiche PAS la page de connexion pendant que le site la rouvre (écran d'attente à la place) : plus d'aller-retour visible à l'actualisation. -->
   <script>(function () { try { var s = JSON.parse(localStorage.getItem("monbac_sb_session") || "null"); if (s && s.access_token && s.refresh_token && s.user) document.documentElement.classList.add("sb-restoring"); } catch (e) { /* stockage bloqué : la page de connexion s'affiche normalement */ } })();</script>
   <title>MON BAC — Annales, Exercices, Devoirs, Cours & Corrigés du Baccalauréat (Mali)</title>
@@ -1400,6 +1402,5 @@
   <script src="modern.js?v=54"></script>
   <script src="partage.js?v=60"></script>
   <script src="admin-visites.js?v=2"></script>
-  <script src="compteur.js?v=1"></script>
 </body>
 </html>
