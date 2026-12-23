@@ -1,7 +1,7 @@
 // ==================== OBJECTIF BAC 2027 (v51, sujets d'entraînement v55) ====================
 // Un rapport par série et par matière : les chapitres qui reviennent le plus dans les sujets du Bac déjà passés.
 // C'est un comptage des sujets passés, pas une prédiction. Le serveur décide de ce que chacun voit :
-// tout inscrit voit le chapitre et le sujet d'entraînement échantillons ; les autres demandent un Pass payé ou accordé par l'admin.
+// v67 : sans Pass payé (ou accordé par l'admin), rien n'est ouvert, pas même un chapitre ou un sujet d'exemple : le serveur ne renvoie aucun chapitre ni sujet.
 // v55 : en plus du comptage, chaque rapport peut avoir des sujets d'entraînement (énoncé + corrigé) construits par MON BAC.
 // v56 : la rubrique s'ouvre sur la liste des matières (une carte par matière, rangées par série) ; on touche une matière pour entrer dedans.
 // v57 : bouton « Télécharger en PDF » sur chaque matière et chaque sujet d'entraînement (PDF fabriqués sur l'appareil, voir bac2027-pdf.js).
@@ -117,7 +117,7 @@ function bac27LockHtml(hidden, kind) {
   const sujets = kind === "sujet";
   const word = sujets ? "sujet" : "chapitre";
   return `<div class="b27-lock">
-    <strong>🔒 ${hidden} autre${hidden > 1 ? "s" : ""} ${word}${hidden > 1 ? "s" : ""}${sujets ? " d'entraînement" : ""}</strong>
+    <strong>🔒 ${hidden} ${word}${hidden > 1 ? "s" : ""}${sujets ? " d'entraînement" : ""}</strong>
     <p>${sujets ? "L'énoncé complet et le corrigé détaillé de chaque sujet d'entraînement." : "Le classement complet, ce que demande chaque sujet et ce qu'il faut retenir, chapitre par chapitre."}</p>
     <button type="button" class="btn-gold-sm" onclick="openModal('payment-modal')"><svg class="ico" aria-hidden="true"><use href="#i-crown"/></svg>Ouvrir avec le Pass Annuel · 1 000 FCFA</button>
   </div>`;
@@ -175,7 +175,7 @@ function bac27LoadPdfLib() {
   }
   return BAC27_PDF_LIB;
 }
-// Le PDF reprend exactement ce que le serveur a renvoyé à cet élève : sans Pass, seulement les exemples gratuits.
+// Le PDF reprend exactement ce que le serveur a renvoyé à cet élève : sans Pass, le serveur ne renvoie rien et aucun bouton PDF n'est affiché.
 // Si la préparation a pris du temps (première fois : polices à charger), le téléphone peut refuser un téléchargement lancé « tout seul » :
 // le bouton passe alors à « PDF prêt » et c'est le toucher suivant qui enregistre le fichier.
 // Fabrique le PDF d'une matière ou d'un sujet à partir de ce que le serveur a déjà renvoyé à cet élève.
@@ -288,14 +288,12 @@ function bac27ReportHtml(r) {
   const chaps = BAC27.chapters.filter(c => c.rapport_id === r.id).sort((a, b) => a.rang - b.rang);
   const hidden = Math.max(0, (r.nb_chapitres || 0) - chaps.length);
   const access = bac27HasAccess();
-  const first = chaps.length ? chaps[0].rang : null;
-  const body = chaps.map(c => bac27ChapterHtml(r, c, !access && c.rang === first)).join("")
+  const body = chaps.map(c => bac27ChapterHtml(r, c, false)).join("")
     + (hidden > 0 && !access ? bac27LockHtml(hidden) : "");
   const sujs = BAC27.sujets.filter(x => x.rapport_id === r.id).sort((a, b) => a.rang - b.rang);
   const hiddenSuj = Math.max(0, (r.nb_probables || 0) - sujs.length);
-  const firstSuj = sujs.length ? sujs[0].rang : null;
   const sujBody = sujs.length || hiddenSuj
-    ? `<h4 class="b27-sec">Sujets d'entraînement</h4><div class="b27-list">${sujs.map(x => bac27SujetHtml(x, !access && x.rang === firstSuj)).join("")}${hiddenSuj > 0 && !access ? bac27LockHtml(hiddenSuj, "sujet") : ""}</div>`
+    ? `<h4 class="b27-sec">Sujets d'entraînement</h4><div class="b27-list">${sujs.map(x => bac27SujetHtml(x, false)).join("")}${hiddenSuj > 0 && !access ? bac27LockHtml(hiddenSuj, "sujet") : ""}</div>`
     : "";
   const counted = (r.nb_sujets || 0) > 0;
   const mine = currentUser && r.serie === currentUser.serie;
@@ -336,10 +334,7 @@ function bac27CardMeta(r) {
 }
 function bac27CardTag(r) {
   if (bac27HasAccess()) return `<span class="b27-tag on">✅ Ouvert</span>`;
-  const free = bac27Visible(r);
-  return free
-    ? `<span class="b27-tag">🔒 ${free} exemple${free > 1 ? "s" : ""} gratuit${free > 1 ? "s" : ""}</span>`
-    : `<span class="b27-tag">🔒 Pass Annuel</span>`;
+  return `<span class="b27-tag">🔒 Pass Annuel</span>`;
 }
 function bac27SubjectCard(r) {
   return `<button type="button" class="home-subj b27-subj" data-id="${esc(r.id)}" onclick="bac27Pick(this.dataset.id)" aria-label="${esc(r.subject)}, série ${esc(r.serie)}. Ouvrir la matière">

@@ -1,7 +1,7 @@
 // ==================== PDF « OBJECTIF BAC 2027 » (v57, visionneuse v58) ====================
 // Fabrique de vrais fichiers PDF (texte net, accents et symboles de maths) directement sur l'appareil de l'élève.
 // Rien n'est envoyé nulle part : le PDF est construit à partir de ce que le serveur a déjà renvoyé à cet élève
-// (sans Pass : les exemples gratuits seulement). Chargé à la demande par bac2027.js (bouton « Télécharger en PDF »).
+// (sans Pass : le serveur ne renvoie rien, aucun PDF). Chargé à la demande par bac2027.js (bouton « Télécharger en PDF »).
 // v58 : MBPDF.view() montre les pages dans le site (dessinées sur des canvas à partir des mêmes instructions que le fichier PDF),
 // sans dépendre du lecteur PDF du navigateur (Chrome Android n'affiche pas un PDF dans une page).
 // Polices : fonts/mb-regular.ttf et fonts/mb-bold.ttf (DejaVu Sans Condensed, réduites) + fonts/mb-fonts.json (largeurs).
