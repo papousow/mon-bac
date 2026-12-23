@@ -20,6 +20,14 @@ function bac27Reset() {
 function bac27HasAccess() {
   return !!(currentUser && (currentUser.hasPass || currentUser.isAdmin));
 }
+// v68 : un élève connecté sans Pass payé n'entre pas dans la rubrique ; il voit la fenêtre de paiement.
+function bac27NeedsPass() {
+  return typeof SB !== "undefined" && !!SB.on && !!currentUser && !bac27HasAccess();
+}
+function bac27AskPass() {
+  if (typeof closeDrawer === "function") closeDrawer(false);
+  openModal("payment-modal");
+}
 
 // Chargement (mode serveur). Un seul chargement à la fois ; en cas d'échec, un bouton « Réessayer ».
 function sbStartBac27() {

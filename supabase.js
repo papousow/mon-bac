@@ -1092,7 +1092,7 @@ async function sbProcessPayment(e) {
     const ref = "TX-" + String(pay.id).slice(0, 8).toUpperCase();
     const view = document.getElementById("payment-receipt-view");
     const openBtn = document.getElementById("receipt-open");
-    if (openBtn) openBtn.classList.remove("hidden");
+    if (openBtn) openBtn.classList.add("hidden"); // v68 : sans Pass actif, la rubrique ne s'ouvre pas
     view.querySelector(".receipt-check").textContent = "⏳";
     view.querySelector("h3").textContent = "Demande envoyée";
     view.querySelector("p").textContent = "L'administration vérifie ton paiement et active ton Pass Annuel, en général dans la journée. Tu seras prévenu dans l'onglet Messagerie, et Objectif BAC 2027 s'ouvrira sans rien faire de plus.";

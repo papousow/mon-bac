@@ -919,6 +919,8 @@ function logoutUser() {
 
 // ==================== NAVIGATION PRINCIPALE ====================
 function switchMainView(viewName) {
+  // v68 : « Objectif BAC 2027 » reste visible partout, mais sans Pass payé on n'y entre pas : un appui ouvre la fenêtre de paiement.
+  if (viewName === "bac2027" && typeof bac27NeedsPass === "function" && bac27NeedsPass()) { bac27AskPass(); return; }
   const fromMenu = drawerIsOpen();
   const bac27View = document.getElementById("view-bac2027");
   const wasBac27 = !!bac27View && !bac27View.classList.contains("hidden");
