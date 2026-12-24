@@ -21,7 +21,7 @@
   <!-- Polices : chargées sans bloquer l'affichage (la page de connexion apparaît tout de suite avec les polices du téléphone, puis les polices MON BAC prennent le relais). -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap"></noscript>
-  <link rel="stylesheet" href="styles.css?v=71" />
+  <link rel="stylesheet" href="styles.css?v=72" />
   <link rel="stylesheet" href="modern.css?v=53" />
   <!-- v70 : icône MB pour Google et les navigateurs : fichier favicon.ico à la racine (48 x 48 et plus, carré plein, sans coins transparents) + version PNG 192 x 192. -->
   <link rel="icon" href="/favicon.ico" sizes="48x48">
@@ -79,6 +79,7 @@
     <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M9.9 4.24A10.4 10.4 0 0 1 12 4c6.4 0 10 8 10 8a17.6 17.6 0 0 1-2.16 3.19"/><path d="M6.6 6.6A17.2 17.2 0 0 0 2 12s3.6 8 10 8a10.2 10.2 0 0 0 5.4-1.6"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="m2 2 20 20"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-12.2 7.5L3 20.5l1.6-5.2A8.4 8.4 0 1 1 21 11.5z"/></symbol>
     <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98"/><path d="m15.41 6.51-6.82 3.98"/></symbol>
   </svg>
 
@@ -651,6 +652,7 @@
             <span id="drawer-pass-badge" class="badge-pass hidden">✅ Pass Annuel Actif</span>
             <button type="button" id="drawer-share-btn" class="drawer-share" onclick="partagerSite(event)"><svg class="ico" aria-hidden="true"><use href="#i-share"/></svg>Partager MON BAC</button>
             <button type="button" id="drawer-install-btn" class="drawer-share hidden" onclick="installerApp(event)"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>Installer MON BAC</button>
+            <a id="drawer-channel-btn" class="drawer-share" href="https://whatsapp.com/channel/0029VbEO5Oh1t90hQsFyZQ2n" target="_blank" rel="noopener noreferrer"><svg class="ico" aria-hidden="true"><use href="#i-chat"/></svg>Chaîne WhatsApp</a>
             <button type="button" class="drawer-logout" onclick="closeDrawer(false); logoutUser()"><svg class="ico" aria-hidden="true"><use href="#i-logout"/></svg>Se déconnecter</button>
           </div>
         </nav>
@@ -688,6 +690,9 @@
               <button type="button" id="dd-install-btn" class="hidden" onclick="installerApp(event)">
                 <svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>Installer MON BAC
               </button>
+              <a id="dd-channel-btn" class="dd-link" href="https://whatsapp.com/channel/0029VbEO5Oh1t90hQsFyZQ2n" target="_blank" rel="noopener noreferrer">
+                <svg class="ico" aria-hidden="true"><use href="#i-chat"/></svg>Chaîne WhatsApp
+              </a>
               <button type="button" class="text-danger" onclick="logoutUser()">
                 <svg class="ico" aria-hidden="true"><use href="#i-logout"/></svg>Se déconnecter
               </button>
@@ -742,6 +747,7 @@
           <p class="hero-promo">Retrouve les sujets de chaque série et de chaque matière : chacun s'ouvre directement en PDF sur ton téléphone, avec son corrigé gratuit.</p>
           <button type="button" id="home-share-btn" class="btn-share" onclick="partagerSite(event)"><svg class="ico" aria-hidden="true"><use href="#i-share"/></svg>Partager MON BAC</button>
           <button type="button" id="home-install-btn" class="btn-share btn-install hidden" onclick="installerApp(event)"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>Installer MON BAC</button>
+          <a id="home-channel-btn" class="btn-share btn-channel" href="https://whatsapp.com/channel/0029VbEO5Oh1t90hQsFyZQ2n" target="_blank" rel="noopener noreferrer"><svg class="ico" aria-hidden="true"><use href="#i-chat"/></svg>Rejoindre la chaîne WhatsApp</a>
         </div>
         <div class="progress-card">
           <div class="progress-head">

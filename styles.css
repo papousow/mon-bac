@@ -2961,3 +2961,15 @@ html.mbv-lock, html.mbv-lock body { overflow: hidden; }
 .install-intro { margin: 0 0 0.7rem; line-height: 1.5; color: var(--slate-700); }
 .install-steps { margin: 0 0 1rem; padding-left: 1.3rem; display: flex; flex-direction: column; gap: 0.55rem; color: var(--slate-700); line-height: 1.5; }
 .install-note { margin: 0 0 1rem; font-size: 0.85rem; line-height: 1.5; color: var(--slate-600); }
+
+/* ==================== v72 : lien vers la chaîne WhatsApp ==================== */
+a.btn-share, a.drawer-share, .dropdown-menu a.dd-link { text-decoration: none; }
+.btn-channel { margin-left: 0.5rem; }
+@media (max-width: 560px) { .btn-channel { margin-left: 0; } }
+#drawer-channel-btn { margin-top: 0.5rem; }
+.dropdown-menu a.dd-link {
+  display: block; width: 100%; text-align: left; padding: 0.75rem 1rem;
+  font-family: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; color: inherit;
+}
+.dropdown-menu a.dd-link:hover { background: var(--slate-100); }
+.dropdown-menu a.dd-link .ico { margin-right: 0.45rem; }

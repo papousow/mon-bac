@@ -2,6 +2,9 @@
 
 Site de révision du Baccalauréat (Mali). Les comptes, les sujets et les corrigés sont gérés par Supabase.
 
+## Chaîne WhatsApp (v72)
+Trois liens vers la chaîne WhatsApp « MON BAC » (adresse publique, pas un secret) : bouton « Rejoindre la chaîne WhatsApp » sur l'accueil, « Chaîne WhatsApp » dans le menu mobile et dans la liste déroulante du compte. Ils s'ouvrent dans un nouvel onglet. Cache du service worker : `monbac-v72`.
+
 ## Application installable (v71)
 
 Le site s'installe comme une application, sans magasin d'applications : `manifest.webmanifest`, `icons/`, `sw.js` (service worker) et `install.js` (bouton « Installer MON BAC »).
