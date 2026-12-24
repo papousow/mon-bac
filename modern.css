@@ -206,3 +206,53 @@ html.js-reveal .reveal { transition-delay: var(--reveal-delay, 0s); }
   .option-card, .exam-card, .home-subj, #back-to-top, .topbar { transition: none; }
   .option-card:hover, .exam-card:hover, .home-subj:hover { transform: none; }
 }
+
+/* ---------- v74 : ordinateur — menu fixe à gauche, liste du compte qui défile ---------- */
+/* La liste du compte ne dépasse plus le bas de la fenêtre : elle défile à l'intérieur (le bouton « Se déconnecter » reste atteignable). */
+.dropdown-menu { max-height: calc(100vh - 9rem); max-height: calc(100dvh - 9rem); overflow-y: auto; overscroll-behavior: contain; }
+@media (min-width: 901px) {
+  .app-shell { padding-left: 232px; }
+  /* Le menu fixe vit dans la barre du haut : celle-ci ne doit ni glisser ni flouter (sinon le menu la suivrait). */
+  .topbar, .topbar.is-scrolled { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .topbar.is-scrolled { background: var(--emerald-950); }
+  .topbar.is-hidden { transform: none; }
+  #student-nav {
+    position: fixed; top: 0; left: 0; bottom: 0; z-index: 45; width: 232px; box-sizing: border-box;
+    display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0.15rem;
+    overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
+    padding: 0 0.6rem; background: var(--emerald-950); color: var(--white);
+    border-right: 1px solid rgba(255, 255, 255, 0.08); box-shadow: 4px 0 24px rgba(0, 0, 0, 0.18);
+  }
+  .drawer-head {
+    display: flex; align-items: center; gap: 0.6rem; margin: 0 -0.6rem 0.4rem; padding: 0.95rem 0.9rem 0.85rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .drawer-close { display: none; }
+  .drawer-person { display: flex; align-items: center; gap: 0.65rem; min-width: 0; }
+  .drawer-person .avatar-circle { width: 40px; height: 40px; font-size: 0.9rem; flex: 0 0 auto; }
+  .drawer-person > div { min-width: 0; }
+  .drawer-person strong { display: block; font-size: 0.95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .drawer-person small { display: block; color: var(--gold-300); font-size: 0.78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .drawer-label { display: block; margin: 0.8rem 0.4rem 0.15rem; font-size: 0.78rem; font-weight: 700; color: var(--gold-300); }
+  .drawer-label.hidden { display: none; }
+  #student-nav .nav-btn {
+    transition: background-color 0.2s, color 0.2s, border-color 0.2s;
+    display: flex; align-items: center; justify-content: flex-start; text-align: left; white-space: normal;
+    width: 100%; min-height: 42px; padding: 0.55rem 0.8rem; font-size: 0.92rem; border-radius: 10px;
+  }
+  #student-nav .nav-btn.hidden { display: none; }
+  #student-nav .nav-btn.active { background: var(--emerald-800); border-color: rgba(var(--gold400-rgb), 0.45); }
+  /* En bas du menu, seul « Se déconnecter » reste (le reste est dans la liste du compte) : toujours visible. */
+  .drawer-foot {
+    display: flex; flex-direction: column; margin: auto -0.6rem 0; padding: 0.7rem 0.6rem 0.9rem;
+    position: sticky; bottom: 0; background: var(--emerald-950); border-top: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .drawer-foot > :not(.drawer-logout) { display: none !important; }
+  .drawer-logout {
+    width: 100%; min-height: 44px; border-radius: 10px; cursor: pointer; font: inherit; font-weight: 600;
+    background: transparent; color: #fecaca; border: 1px solid rgba(254, 202, 202, 0.4);
+  }
+  .drawer-logout:hover { background: rgba(254, 202, 202, 0.1); }
+}
+@media print { .app-shell { padding-left: 0; } }
+

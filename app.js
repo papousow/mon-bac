@@ -889,7 +889,13 @@ function initDrawer() {
 }
 
 function toggleUserDropdown() {
-  document.getElementById("user-dropdown").classList.toggle("hidden");
+  const dd = document.getElementById("user-dropdown");
+  dd.classList.toggle("hidden");
+  if (!dd.classList.contains("hidden")) {
+    // v74 : la liste ne dépasse jamais le bas de la fenêtre ; elle défile à l'intérieur (« Se déconnecter » reste atteignable)
+    dd.style.maxHeight = "";
+    dd.style.maxHeight = Math.max(160, Math.floor(window.innerHeight - dd.getBoundingClientRect().top - 12)) + "px";
+  }
 }
 
 function toggleDemoPass() {
