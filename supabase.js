@@ -1370,7 +1370,7 @@ async function sbAdminPayment(id, action) {
 // Les messages sont créés par la base (bienvenue, demande reçue, Pass activé ou arrêté, paiement refusé) ou par l'administration.
 let sbMsgTimer = null;
 let sbToastTimer = null;
-const SB_MSG_ICON = { bienvenue: "👋", pass: "👑", paiement: "💳", info: "✉️" };
+const SB_MSG_ICON = { bienvenue: "👋", pass: "👑", paiement: "💳", info: "✉️", nouveau: "🆕" };
 
 function sbStartMessages() {
   const nav = document.getElementById("nav-messages");
@@ -1400,7 +1400,8 @@ async function sbLoadMessages(first) {
   if (!SB.on || !SB.session || !currentUser || currentUser.isAdmin) return;
   const rows = await sbGet("messages", `select=id,kind,sender,title,body,created_at,read_at&user_id=eq.${currentUser.id}&order=created_at.desc&limit=50`);
   const known = new Set((SB.messages || []).map(m => m.id));
-  const fresh = rows.filter(m => sbIsUnread(m) && !known.has(m.id));
+  // v73 : un message « nouveau » (sujet ajouté) allume seulement la pastille : pas de bandeau.
+  const fresh = rows.filter(m => sbIsUnread(m) && !known.has(m.id) && m.kind !== "nouveau");
   SB.messages = rows;
   sbMsgBadge();
   const view = document.getElementById("view-messages");
