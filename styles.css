@@ -2944,3 +2944,20 @@ html.mbv-lock, html.mbv-lock body { overflow: hidden; }
 }
 .b27-attract { animation: b27-attract 1.6s ease-in-out 1; }
 @media (prefers-reduced-motion: reduce) { .b27-attract { animation: none; } }
+
+/* ==================== v71 : application installable ==================== */
+.btn-install { margin-left: 0.5rem; }
+@media (max-width: 560px) { .btn-install { margin-left: 0; } }
+.auth-install-row { text-align: center; margin-top: 0.8rem; }
+.auth-install {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0.4rem 0.9rem;
+  border-radius: 999px; cursor: pointer; font: inherit; font-weight: 700; font-size: 0.85rem;
+  color: var(--ink-700); background: transparent; border: 1.5px solid var(--slate-300);
+}
+.auth-install:hover { background: var(--slate-100); }
+.auth-install:focus-visible { outline: 3px solid var(--gold-400); outline-offset: 2px; }
+.auth-install .ico { margin-right: 0.4rem; }
+.install-card { max-width: 480px; }
+.install-intro { margin: 0 0 0.7rem; line-height: 1.5; color: var(--slate-700); }
+.install-steps { margin: 0 0 1rem; padding-left: 1.3rem; display: flex; flex-direction: column; gap: 0.55rem; color: var(--slate-700); line-height: 1.5; }
+.install-note { margin: 0 0 1rem; font-size: 0.85rem; line-height: 1.5; color: var(--slate-600); }

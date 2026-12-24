@@ -26,6 +26,7 @@ function visitesNomSource(s) {
   if (s === "via-fb-methode") return "Facebook, pub B « Comme le jour J »";
   if (s === "via-fb-tseco") return "Facebook, pub C « TSECO, Objectif BAC 2027 »";
   if (s === "via-fb-test") return "Facebook, test du propriétaire";
+  if (s === "via-app") return "Application installée (icône MB sur l'écran d'accueil)";
   if (s === "via-copie") return "Lien copié depuis un navigateur intégré (Facebook, Instagram…)";
   if (/^via-fb-/.test(s)) return "Facebook : " + s.slice(7);
   if (/^via-/.test(s)) return "Lien suivi : " + s.slice(4);
