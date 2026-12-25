@@ -2655,6 +2655,7 @@ function openModal(id) {
     document.getElementById("payment-form-view").classList.remove("hidden");
     document.getElementById("payment-receipt-view").classList.add("hidden");
     if (typeof sbPaySetup === "function") sbPaySetup();
+    bac27PayIntro(); // v75 : présentation avant le paiement
     bac27PreparePayment();
   }
   if (id === "terms-modal") renderTermsContact();

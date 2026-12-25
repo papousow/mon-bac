@@ -21,7 +21,7 @@
   <!-- Polices : chargées sans bloquer l'affichage (la page de connexion apparaît tout de suite avec les polices du téléphone, puis les polices MON BAC prennent le relais). -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap"></noscript>
-  <link rel="stylesheet" href="styles.css?v=72" />
+  <link rel="stylesheet" href="styles.css?v=75" />
   <link rel="stylesheet" href="modern.css?v=74" />
   <!-- v70 : icône MB pour Google et les navigateurs : fichier favicon.ico à la racine (48 x 48 et plus, carré plein, sans coins transparents) + version PNG 192 x 192. -->
   <link rel="icon" href="/favicon.ico" sizes="48x48">
@@ -1377,6 +1377,25 @@
       </div>
 
       <div id="payment-form-view">
+        <!-- v75 : présentation d'Objectif BAC 2027 avant le paiement (sans aucun chapitre payant) -->
+        <div id="pay-intro" class="pay-intro hidden">
+          <p class="pay-intro-lead">Quels chapitres reviennent le plus dans les sujets du Bac malien ?</p>
+          <p class="pay-intro-text">Objectif BAC 2027 classe les chapitres, série par série et matière par matière, en comptant dans les sujets du Bac déjà passés.</p>
+          <div id="pay-intro-stats"></div>
+          <h4 class="pay-intro-h">Ce que tu trouves dedans</h4>
+          <ul class="pay-intro-list">
+            <li>Le classement des chapitres, de « à réviser en priorité » à « pas vu dans les sujets récents »</li>
+            <li>Pour chaque chapitre : combien de fois il est tombé, ce que le sujet demande, ce qu'il faut retenir</li>
+            <li>Les années des sujets où il est tombé, pour ouvrir ces sujets</li>
+            <li>Des sujets d'entraînement avec énoncé et corrigé, et le téléchargement en PDF</li>
+          </ul>
+          <p class="pay-intro-honest"><strong>C'est un comptage des sujets passés, pas une prédiction.</strong> Personne ne connaît les sujets de 2027, et rien ne garantit un résultat.</p>
+          <p class="pay-intro-price"><strong>1 000 FCFA pour 12 mois</strong>, par Orange Money ou Moov Money. Les sujets et les corrigés restent gratuits.</p>
+          <div id="pay-intro-avail" class="pay-availability" role="status"></div>
+          <button type="button" id="pay-intro-go" class="btn-gold-full" onclick="bac27PayIntroGo()">Continuer vers le paiement</button>
+          <button type="button" class="btn-text-link pay-intro-later" onclick="closeModal('payment-modal')">Pas maintenant</button>
+        </div>
+        <div id="pay-main">
         <div class="pass-offer-box">
           <div class="pass-price-tag">1 000 FCFA <span>/ an</span></div>
           <ul>
@@ -1430,6 +1449,7 @@
             </form>
           </div>
         </div>
+        </div>
       </div>
 
       <div id="payment-receipt-view" class="hidden receipt-box">
@@ -1456,8 +1476,8 @@
   <script src="data.js?v=51"></script>
   <script src="config.js?v=65"></script>
   <script src="supabase.js?v=73"></script>
-  <script src="bac2027.js?v=69"></script>
-  <script src="app.js?v=74"></script>
+  <script src="bac2027.js?v=75"></script>
+  <script src="app.js?v=75"></script>
   <script src="lot.js?v=51"></script>
   <script src="modern.js?v=54"></script>
   <script src="partage.js?v=60"></script>

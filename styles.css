@@ -2665,6 +2665,22 @@ html.sb-restoring .boot-splash {
 .pay-avail-ok { background: var(--emerald-50); border: 1px solid var(--emerald-100); color: var(--ink-800); }
 .pay-avail-no { background: var(--amber-50); border: 1px solid var(--gold-300); color: var(--amber-800); }
 
+/* v75 : présentation d'Objectif BAC 2027 avant le paiement */
+.pay-intro { margin-bottom: 0.4rem; }
+.pay-intro-lead { font-family: 'Playfair Display', serif; font-size: 1.3rem; line-height: 1.25; font-weight: 700; color: var(--ink-900); margin: 0 0 0.5rem; }
+.pay-intro-text { font-size: 0.93rem; line-height: 1.5; color: var(--slate-700); margin: 0 0 0.8rem; }
+.pay-intro-facts { margin: 0 0 0.4rem; }
+.pay-intro-extra { margin: 0 0 0.6rem; font-size: 0.86rem; color: var(--slate-600); }
+.pay-intro-h { margin: 0.9rem 0 0.4rem; font-size: 0.95rem; color: var(--ink-800); }
+.pay-intro-list { list-style: none; margin: 0 0 0.9rem; padding: 0; }
+.pay-intro-list li { position: relative; padding: 0.35rem 0 0.35rem 1.5rem; font-size: 0.9rem; line-height: 1.45; color: var(--ink-800); }
+.pay-intro-list li::before { content: "✓"; position: absolute; left: 0.25rem; top: 0.35rem; font-weight: 800; color: var(--emerald-700, #047857); }
+.pay-intro-honest { margin: 0 0 0.6rem; padding: 0.7rem 0.85rem; border-radius: var(--radius-md); background: var(--amber-50); border: 1px solid var(--gold-300); color: var(--amber-800); font-size: 0.88rem; line-height: 1.5; }
+.pay-intro-price { margin: 0 0 0.4rem; font-size: 0.93rem; color: var(--ink-800); }
+.pay-intro .pay-availability { margin: 0.6rem 0 0.9rem; }
+.pay-intro .btn-gold-full { margin-top: 0.2rem; }
+.pay-intro-later { width: 100%; text-align: center; margin: 0.6rem 0 0; }
+
 .b27-report { margin: 1.2rem 0 1.8rem; }
 .b27-report-head h3 { font-family: 'Playfair Display', serif; font-size: 1.35rem; color: var(--ink-900); }
 .b27-report-head > p { margin: 0.35rem 0 0.8rem; color: var(--slate-700); font-size: 0.95rem; }

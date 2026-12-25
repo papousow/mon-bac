@@ -81,7 +81,7 @@ function bac27Refresh() {
   const view = document.getElementById("view-bac2027");
   if (view && !view.classList.contains("hidden")) renderBac27();
   const modal = document.getElementById("payment-modal");
-  if (modal && !modal.classList.contains("hidden")) bac27PreparePayment();
+  if (modal && !modal.classList.contains("hidden")) { bac27PreparePayment(); const pi = document.getElementById("pay-intro"); if (pi && !pi.classList.contains("hidden")) bac27PayIntroFill(); }
 }
 
 // Les rapports prêts, par ordre, pour la série de l'élève d'abord.
@@ -439,6 +439,49 @@ function bac27PassEnd() {
 }
 
 // ---------- Fenêtre de paiement : on ne vend le Pass que si un rapport existe pour la série de l'élève ----------
+// v75 : avant le paiement, une page explique ce qu'est Objectif BAC 2027 (sans aucun chapitre ni sujet payant).
+// Elle s'affiche pour un élève connecté sans Pass ; « Continuer vers le paiement » ouvre ensuite le paiement.
+function bac27PayIntro() {
+  const intro = document.getElementById("pay-intro"), main = document.getElementById("pay-main");
+  if (!intro || !main) return;
+  const show = bac27NeedsPass();
+  intro.classList.toggle("hidden", !show);
+  main.classList.toggle("hidden", show);
+  if (show) bac27PayIntroFill();
+}
+function bac27PayIntroGo() {
+  const intro = document.getElementById("pay-intro"), main = document.getElementById("pay-main");
+  if (intro) intro.classList.add("hidden");
+  if (main) main.classList.remove("hidden");
+  bac27PreparePayment();
+  const card = document.querySelector("#payment-modal .modal-card");
+  if (card) card.scrollTop = 0;
+}
+function bac27PayIntroFill() {
+  const stats = document.getElementById("pay-intro-stats"), avail = document.getElementById("pay-intro-avail"), go = document.getElementById("pay-intro-go");
+  if (!stats || !avail) return;
+  if (BAC27.failed) { stats.innerHTML = ""; avail.innerHTML = ""; return; }
+  if (!BAC27.loaded) { stats.innerHTML = ""; avail.innerHTML = `<p>Chargement…</p>`; sbStartBac27(); return; }
+  const reps = BAC27.reports.filter(r => r.published !== false);
+  if (!reps.length) { stats.innerHTML = ""; avail.innerHTML = ""; return; }
+  const series = new Set(reps.map(r => r.serie)).size;
+  const chap = reps.reduce((n, r) => n + (r.nb_chapitres || 0), 0);
+  const prob = reps.reduce((n, r) => n + (r.nb_probables || 0), 0);
+  stats.innerHTML = `<ul class="b27-facts pay-intro-facts">
+    <li><strong>${esc(series)}</strong>${series > 1 ? "séries" : "série"}</li>
+    <li><strong>${esc(reps.length)}</strong>${reps.length > 1 ? "matières" : "matière"}</li>
+    <li><strong>${esc(chap)}</strong>${chap > 1 ? "chapitres classés" : "chapitre classé"}</li>
+  </ul>${prob ? `<p class="pay-intro-extra">et ${esc(prob)} ${prob > 1 ? "sujets d'entraînement avec corrigé" : "sujet d'entraînement avec corrigé"}.</p>` : ""}`;
+  const mine = reps.filter(r => r.serie === (currentUser && currentUser.serie));
+  if (mine.length) {
+    avail.innerHTML = `<p class="pay-avail-ok">Prêt pour ta série (${esc(currentUser.serie)}) : ${mine.map(r => `<strong>${esc(r.subject)}</strong>`).join(", ")}.</p>`;
+    if (go) go.textContent = "Continuer vers le paiement";
+  } else {
+    avail.innerHTML = `<p class="pay-avail-no"><strong>Pas encore prêt pour ta série (${esc(currentUser ? currentUser.serie : "")}).</strong> D'autres séries et matières sont ajoutées petit à petit. Ne paie pas avant que ta série soit disponible.</p>`;
+    if (go) go.textContent = "Voir le paiement";
+  }
+}
+
 function bac27PreparePayment() {
   const form = document.getElementById("pay-forms") || document.getElementById("form-payment");
   const box = document.getElementById("pay-availability");
