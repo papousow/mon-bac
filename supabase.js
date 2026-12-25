@@ -509,24 +509,55 @@ async function sbLoadCatalogue() {
   allExercises = items.filter(i => i.category !== "annale");
 }
 
+// v80 : les corrigés ne se téléchargent plus tous au démarrage (près de 3 Mo de texte pour chaque élève, même sans en ouvrir un).
+// Au démarrage : seulement un petit index (quels sujets ont un corrigé en PDF, en fichiers, ou en texte écrit).
+// Le texte d'un corrigé arrive quand l'élève l'ouvre (sbEnsureSolution), une seule fiche à la fois.
 async function sbLoadSolutions() {
-  const rows = await sbGetAll("document_solutions", "select=document_id,body,pdf_path,files&order=document_id");
+  const [rows, withText] = await Promise.all([
+    sbGetAll("document_solutions", "select=document_id,pdf_path,files&order=document_id"),
+    sbGetAll("document_solutions", "select=document_id&body=not.is.null&order=document_id")
+  ]);
   const byId = new Map([...allAnnales, ...allExercises].map(i => [i.id, i]));
   rows.forEach(r => {
     const it = byId.get(r.document_id);
     if (!it) return;
-    if (r.body) it.solution = r.body;
     if (r.pdf_path) it.solutionPdf = r.pdf_path;
     if (Array.isArray(r.files) && r.files.length) it.filesSolution = r.files.map(sbFileMeta);
     it.hasSolution = true;
   });
+  withText.forEach(r => {
+    const it = byId.get(r.document_id);
+    if (it) { it.solHasText = true; it.hasSolution = true; }
+  });
+}
+// Texte d'un corrigé : une seule demande par fiche (la réponse est gardée). « onDone » est appelé à l'arrivée ou en cas d'échec.
+function sbEnsureSolution(it, onDone) {
+  if (!SB.on || !SB.session || !it) return Promise.resolve();
+  if (it.solLoadState === "loaded" || it.solLoadState === "failed") return Promise.resolve();
+  if (!it.solLoading) {
+    const sess = SB.session;
+    it.solLoadState = "loading";
+    it.solLoading = sbGet("document_solutions", `select=document_id,body,pdf_path,files&document_id=eq.${encodeURIComponent(it.id)}`)
+      .then(rows => {
+        if (SB.session !== sess) { it.solLoadState = ""; return; } // déconnexion pendant le chargement
+        const r = (rows && rows[0]) || {};
+        if (r.body) { it.solution = r.body; it.solHasText = true; } else it.solHasText = false;
+        if (r.pdf_path) it.solutionPdf = r.pdf_path;
+        if (Array.isArray(r.files) && r.files.length) it.filesSolution = r.files.map(sbFileMeta);
+        if (rows && rows.length) it.hasSolution = true;
+        it.solLoadState = "loaded";
+      })
+      .catch(() => { it.solLoadState = SB.session === sess ? "failed" : ""; })
+      .finally(() => { it.solLoading = null; });
+  }
+  return it.solLoading.then(() => { if (onDone) onDone(); });
 }
 function sbForgetSolutions() {
   SB.solPromise = null; SB.solPending = false; SB.solFailed = false;
-  [...allAnnales, ...allExercises].forEach(it => { delete it.solution; delete it.solutionPdf; delete it.filesSolution; });
+  [...allAnnales, ...allExercises].forEach(it => { delete it.solution; delete it.solutionPdf; delete it.filesSolution; delete it.solHasText; delete it.solLoadState; delete it.solLoading; });
 }
 
-// Les corrigés (plusieurs centaines de ko) se chargent en arrière-plan : l'accueil s'ouvre sans les attendre.
+// L'index des corrigés (petit) se charge en arrière-plan : l'accueil s'ouvre sans l'attendre.
 // Trois essais ; si le lecteur est ouvert sur un corrigé en attente, son onglet se remplit dès l'arrivée.
 function sbStartSolutions() {
   if (!SB.on || !SB.session) return Promise.resolve();
@@ -623,10 +654,10 @@ async function sbEnterApp() {
     }
     currentUser = sbBuildUser(me);
     await catalogue;
-    // v51 : les corrigés sont gratuits pour tout inscrit. Élève : ils arrivent en arrière-plan, avec « Objectif BAC 2027 ».
-    // Admin : tout est chargé avant le tableau de bord, en parallèle.
-    if (me.isAdmin) await Promise.all([sbStartSolutions(), sbLoadAdminData()]);
-    else sbStartSolutions();
+    // v51 : les corrigés sont gratuits pour tout inscrit. Élève : l'index arrive en arrière-plan, avec « Objectif BAC 2027 ».
+    // v80 : l'admin n'attend plus les corrigés (le tableau de bord se rafraîchit quand l'index arrive) ; il attend seulement ses chiffres.
+    sbStartSolutions();
+    if (me.isAdmin) await sbLoadAdminData();
     sbStartBac27();
   } catch (err) {
     if (err.authExpired) { showAuthAlert("Ta session a expiré. Reconnecte-toi."); err.handled = true; }
@@ -1901,7 +1932,13 @@ async function sbAdminAddContent(v) {
 
 async function sbAdminDeleteItem(item) {
   await sbRemoveFiles("sujets", (item.files || []).map(m => m.path || m.key));
-  await sbRemoveFiles("corriges", (item.filesSolution || []).map(m => m.path || m.key));
+  // v80 : les fichiers du corrigé sont relus en base (le corrigé n'est plus forcément chargé sur l'appareil).
+  let solFiles = item.filesSolution || [];
+  try {
+    const rows = await sbGet("document_solutions", `select=files&document_id=eq.${encodeURIComponent(item.id)}`);
+    if (rows && rows[0] && Array.isArray(rows[0].files)) solFiles = rows[0].files.map(sbFileMeta);
+  } catch (e) { /* on garde ce que l'appareil connaît */ }
+  await sbRemoveFiles("corriges", solFiles.map(m => m.path || m.key));
   await sbDelete("documents", `id=eq.${encodeURIComponent(item.id)}`);
 }
 

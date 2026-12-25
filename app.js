@@ -1472,7 +1472,7 @@ function directStatementUrl(item) {
 }
 function directSolutionUrl(item, st) {
   if (st === "free") return freeSolutionFile(item);
-  if (st !== "open" || item.solution || (item.filesSolution && item.filesSolution.length)) return "";
+  if (st !== "open" || item.solution || item.solHasText || (item.filesSolution && item.filesSolution.length)) return "";
   return solutionPdfPath(item) || localUrl(safeUrl(item.linkSolution));
 }
 // Rubriques où l'élève peut travailler avec le chronomètre (pas les cours).
@@ -1627,6 +1627,7 @@ function openViewer(itemId, initialTab = "statement") {
   const found = allItems.find(it => it.id === itemId);
   if (!found) return;
   if (typeof SB !== "undefined" && SB.on && SB.solFailed && currentUser) sbStartSolutions();
+  if (typeof SB !== "undefined" && SB.on && found.solLoadState === "failed") found.solLoadState = ""; // rouvrir un sujet = nouvel essai
   closeAnyViewer();
   currentViewerItem = found;
   const it = currentViewerItem;
@@ -1728,12 +1729,19 @@ function renderSolutionInto(pane, it, alive) {
         <p style="max-width:520px;margin:0 auto 1.2rem;color:var(--slate-700);">Les corrigés sont gratuits pour tous les comptes MON BAC.</p>
       </div>
     `;
-  } else if (typeof SB !== "undefined" && SB.on && it.hasSolution && !it.solution && !(it.filesSolution && it.filesSolution.length) && (SB.solPending || SB.solFailed)) {
-    // les corrigés arrivent en arrière-plan juste après la connexion
+  } else if (typeof SB !== "undefined" && SB.on && it.hasSolution && !it.solution && it.solLoadState !== "loaded" && (it.solHasText || it.solLoadState === "failed" || ((SB.solPending || SB.solFailed) && !solutionPdfPath(it) && !(it.filesSolution && it.filesSolution.length)))) {
+    // v80 : le texte du corrigé se télécharge à l'ouverture (une seule fiche), pas au démarrage de l'appli
     pane.classList.add("rich");
-    pane.innerHTML = SB.solFailed
-      ? `<div class="link-box"><p>Le corrigé n'a pas pu être chargé. Vérifie ta connexion, puis ferme et rouvre ce sujet.</p></div>`
-      : `<div class="link-box"><p>Chargement du corrigé…</p></div>`;
+    if (it.solLoadState === "failed") {
+      pane.innerHTML = `<div class="link-box"><p>Le corrigé n'a pas pu être chargé. Vérifie ta connexion, puis ferme et rouvre ce sujet.</p></div>`;
+    } else {
+      pane.innerHTML = `<div class="link-box"><p>Chargement du corrigé…</p></div>`;
+      sbEnsureSolution(it, () => {
+        if (!alive(it) || !pane.isConnected) return;
+        renderSolutionInto(pane, it, alive);
+        if (pane.id === "viewer-solution-pane") updateViewerFooterButtons();
+      });
+    }
   } else {
     // corrigé débloqué : texte rédigé sur MON BAC, fichiers ajoutés par l'admin et/ou copie hébergée sur MON BAC
     const hasMarkup = /^## /m.test(it.solution || "");
@@ -2570,7 +2578,7 @@ function customContent(i) {
     if (written) bits.push(writtenLabel);
     return bits.join(" + ") || "aucun";
   };
-  return { sujet: part(i.files, i.statement, "énoncé écrit"), corrige: part(i.filesSolution, i.solution, "corrigé écrit") };
+  return { sujet: part(i.files, i.statement, "énoncé écrit"), corrige: part(i.filesSolution, i.solution || i.solHasText, "corrigé écrit") };
 }
 function renderAdminCustomList() {
   const box = document.getElementById("admin-custom-list");
@@ -2587,7 +2595,7 @@ function renderAdminCustomList() {
     const added = customAddedAt(i.id);
     const dup = mine.some(o => same(i, o));
     const hasSujet = (i.files && i.files.length) || i.statement;
-    const hasCorrige = (i.filesSolution && i.filesSolution.length) || i.solution;
+    const hasCorrige = (i.filesSolution && i.filesSolution.length) || i.solution || i.solHasText;
     return `<div class="custom-row">
       <div class="custom-info">
         <strong>${esc(i.title)}</strong>
