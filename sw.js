@@ -3,7 +3,7 @@
    Les appels à la base MON BAC (Supabase), au paiement et aux PDF passent directement, sans rien garder.
    Les pages sont toujours redemandées au réseau d'abord : une mise à jour du site arrive dès la prochaine ouverture.
    Le cache ne sert que de secours quand l'élève n'a plus de connexion. */
-const CACHE = "monbac-v76";
+const CACHE = "monbac-v77";
 const PRECACHE = ["/", "/favicon.png", "/icons/icon-192.png"];
 const TYPES_GARDES = /^(text\/html|text\/css|application\/javascript|text\/javascript|application\/manifest\+json|application\/json|image\/png|image\/x-icon|image\/vnd\.microsoft\.icon|image\/svg\+xml|font\/)/;
 
