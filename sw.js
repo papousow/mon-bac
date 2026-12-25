@@ -5,7 +5,7 @@
    Si le réseau met plus de 3 secondes à répondre, on montre tout de suite la copie gardée (le réseau continue et la met à jour).
    Les fichiers .js et .css portant une version (?v=80) ne changent jamais : on les sert depuis la copie gardée, sans attendre le réseau.
    Le cache sert aussi de secours quand l'élève n'a plus de connexion. */
-const CACHE = "monbac-v80";
+const CACHE = "monbac-v81";
 const DELAI_RESEAU = 3000; // ms : au-delà, la page gardée s'affiche pendant que le réseau continue
 const PRECACHE = ["/", "/favicon.png", "/icons/icon-192.png"];
 const TYPES_GARDES = /^(text\/html|text\/css|application\/javascript|text\/javascript|application\/manifest\+json|application\/json|image\/png|image\/x-icon|image\/vnd\.microsoft\.icon|image\/svg\+xml|font\/)/;

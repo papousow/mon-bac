@@ -1638,6 +1638,7 @@ function openViewer(itemId, initialTab = "statement") {
   document.getElementById("viewer-title").textContent = it.title;
   renderStatementPane();
   renderSolutionPane();
+  if (typeof sbSolRevalidate === "function") sbSolRevalidate(it); // v81 : texte venu du téléphone, revérifié en silence
   updateViewerFooterButtons();
   resetTimer();
   switchViewerTab(initialTab);

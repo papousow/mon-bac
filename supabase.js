@@ -209,14 +209,89 @@ const sbEncPath = p => String(p).split("/").map(encodeURIComponent).join("/");
 const sbUrlCache = new Map();
 async function sbSignedUrl(bucket, path) {
   const key = bucket + "/" + path;
-  const hit = sbUrlCache.get(key);
+  let hit = sbUrlCache.get(key);
   if (hit && hit.exp > Date.now()) return hit.url;
+  const flying = sbSignFlight.get(key); // v81 : le lien est déjà en préparation → on l'attend (2,5 s au plus) au lieu de le redemander
+  if (flying) {
+    await Promise.race([flying.catch(() => {}), new Promise(r => setTimeout(r, 2500))]);
+    hit = sbUrlCache.get(key);
+    if (hit && hit.exp > Date.now()) return hit.url;
+  }
   const r = await sbApi(`/storage/v1/object/sign/${bucket}/${sbEncPath(path)}`, { method: "POST", body: { expiresIn: 3600 } });
   const rel = r && (r.signedURL || r.signedUrl);
   if (!rel) throw new Error("Fichier introuvable.");
   const url = SB.url + "/storage/v1" + (rel.startsWith("/") ? rel : "/" + rel);
   sbUrlCache.set(key, { url, exp: Date.now() + 50 * 60 * 1000 });
   return url;
+}
+// v81 : liens des PDF préparés à l'avance. Les boutons visibles à l'écran demandent leur lien temporaire d'un seul coup (une demande
+// pour jusqu'à 40 fichiers) : au clic, le PDF s'ouvre sans attendre l'aller-retour du lien.
+const sbSignFlight = new Map(); // clé « bucket/chemin » → promesse de la demande en cours
+function sbPresign(links) {
+  if (!SB.on || !SB.session || !links.length) return Promise.resolve();
+  const byBucket = {};
+  links.forEach(l => {
+    const key = l.bucket + "/" + l.path;
+    const hit = sbUrlCache.get(key);
+    if ((hit && hit.exp > Date.now()) || sbSignFlight.has(key)) return;
+    sbSignFlight.set(key, null);
+    (byBucket[l.bucket] = byBucket[l.bucket] || []).push(l.path);
+  });
+  const buckets = Object.keys(byBucket);
+  if (!buckets.length) return Promise.resolve();
+  const all = (async () => {
+    for (const b of buckets) {
+      for (let i = 0; i < byBucket[b].length; i += 40) {
+        const paths = byBucket[b].slice(i, i + 40);
+        try {
+          const r = await sbApi(`/storage/v1/object/sign/${b}`, { method: "POST", body: { expiresIn: 3600, paths } });
+          (Array.isArray(r) ? r : []).forEach(x => {
+            const rel = x && !x.error && (x.signedURL || x.signedUrl);
+            if (!rel || !x.path) return;
+            sbUrlCache.set(b + "/" + x.path, { url: SB.url + "/storage/v1" + (rel.startsWith("/") ? rel : "/" + rel), exp: Date.now() + 50 * 60 * 1000 });
+          });
+        } catch (e) { /* facultatif : le clic demandera lui-même son lien */ }
+        finally { paths.forEach(p => sbSignFlight.delete(b + "/" + p)); }
+      }
+    }
+  })();
+  buckets.forEach(b => byBucket[b].forEach(p => { if (sbSignFlight.has(b + "/" + p)) sbSignFlight.set(b + "/" + p, all); }));
+  return all;
+}
+function sbLinkOf(a) {
+  const ref = String(a.getAttribute("href") || "").slice(3);
+  const i = ref.indexOf("/");
+  return i > 0 ? { bucket: ref.slice(0, i), path: ref.slice(i + 1) } : null;
+}
+function sbWatchLinks() {
+  if (SB.linkObs || !window.MutationObserver) return;
+  let timer = null;
+  const scan = () => {
+    timer = null;
+    const links = [];
+    document.querySelectorAll('a[href^="sb:"]').forEach(a => {
+      if (links.length >= 60) return;
+      const r = a.getBoundingClientRect();
+      if (!r.width && !r.height) return;                                  // caché
+      if (r.bottom < -300 || r.top > (window.innerHeight || 800) + 900) return; // loin de l'écran
+      const l = sbLinkOf(a);
+      if (l) links.push(l);
+    });
+    if (links.length) sbPresign(links);
+  };
+  const later = () => { if (!timer) timer = setTimeout(scan, 350); };
+  const hasLink = n => n.nodeType === 1 && ((n.matches && n.matches('a[href^="sb:"]')) || (n.querySelector && n.querySelector('a[href^="sb:"]')));
+  SB.linkObs = new MutationObserver(ms => {
+    for (const m of ms) for (const n of m.addedNodes) if (hasLink(n)) { later(); return; }
+  });
+  SB.linkObs.observe(document.body, { childList: true, subtree: true });
+  window.addEventListener("scroll", later, { passive: true, capture: true });
+  document.addEventListener("pointerdown", e => {
+    const a = e.target.closest && e.target.closest('a[href^="sb:"]');
+    const l = a && sbLinkOf(a);
+    if (l) sbPresign([l]);
+  }, { passive: true, capture: true });
+  setTimeout(scan, 800);
 }
 async function sbUpload(bucket, path, file, opt = {}) {
   return sbApi(`/storage/v1/object/${bucket}/${sbEncPath(path)}`, {
@@ -372,9 +447,11 @@ async function sbOnNewPassword(p1, p2) {
 async function sbSignOut() {
   const s = SB.session;
   sbClearSession();
-  sbUrlCache.clear();
+  sbUrlCache.clear(); sbSignFlight.clear();
   allAnnales = []; allExercises = []; allStudents = []; allTransactions = []; SB.messages = [];
   SB.solPromise = null; SB.solPending = false; SB.solFailed = false;
+  clearTimeout(SB.solSyncTimer);
+  sbSolClear(); // v81 : les corrigés gardés sur l'appareil s'effacent à la déconnexion
   if (typeof bac27Reset === "function") bac27Reset();
   sbStopAdminWatch();
   sbStopHeartbeat();
@@ -529,6 +606,8 @@ async function sbLoadSolutions() {
     const it = byId.get(r.document_id);
     if (it) { it.solHasText = true; it.hasSolution = true; }
   });
+  SB.solTextIds = new Set(withText.map(r => r.document_id));
+  await sbSolApplyLocal(); // v81 : les textes déjà gardés sur l'appareil sont prêts tout de suite
 }
 // Texte d'un corrigé : une seule demande par fiche (la réponse est gardée). « onDone » est appelé à l'arrivée ou en cas d'échec.
 function sbEnsureSolution(it, onDone) {
@@ -541,7 +620,10 @@ function sbEnsureSolution(it, onDone) {
       .then(rows => {
         if (SB.session !== sess) { it.solLoadState = ""; return; } // déconnexion pendant le chargement
         const r = (rows && rows[0]) || {};
-        if (r.body) { it.solution = r.body; it.solHasText = true; } else it.solHasText = false;
+        if (r.body) {
+          it.solution = r.body; it.solHasText = true; it.solAt = Date.now(); it.solLocal = false;
+          sbSolPut([{ id: it.id, body: r.body, at: it.solAt }]); // gardé sur l'appareil : la prochaine ouverture est immédiate
+        } else it.solHasText = false;
         if (r.pdf_path) it.solutionPdf = r.pdf_path;
         if (Array.isArray(r.files) && r.files.length) it.filesSolution = r.files.map(sbFileMeta);
         if (rows && rows.length) it.hasSolution = true;
@@ -554,7 +636,122 @@ function sbEnsureSolution(it, onDone) {
 }
 function sbForgetSolutions() {
   SB.solPromise = null; SB.solPending = false; SB.solFailed = false;
-  [...allAnnales, ...allExercises].forEach(it => { delete it.solution; delete it.solutionPdf; delete it.filesSolution; delete it.solHasText; delete it.solLoadState; delete it.solLoading; });
+  [...allAnnales, ...allExercises].forEach(it => { delete it.solution; delete it.solutionPdf; delete it.filesSolution; delete it.solHasText; delete it.solLoadState; delete it.solLoading; delete it.solAt; delete it.solLocal; delete it.solChecked; });
+}
+
+// ---------- v81 : corrigés gardés sur l'appareil (IndexedDB « monbac-corriges ») ----------
+// Le texte de chaque corrigé se télécharge une seule fois, en arrière-plan (la série de l'élève d'abord), puis reste sur le téléphone :
+// l'ouverture d'un corrigé est immédiate, sans attente ni nouveau téléchargement à chaque ouverture de l'appli.
+// Un texte gardé est revérifié en silence à l'ouverture (une fiche) et retéléchargé s'il a plus de 3 jours. Déconnexion = tout est effacé.
+const SB_SOL_DB = "monbac-corriges";
+const SB_SOL_MAX_AGE = 3 * 24 * 3600 * 1000;
+let sbSolDbP = null;
+function sbSolDb() {
+  if (sbSolDbP) return sbSolDbP;
+  sbSolDbP = new Promise(resolve => {
+    try {
+      if (!window.indexedDB) return resolve(null);
+      const rq = indexedDB.open(SB_SOL_DB, 1);
+      rq.onupgradeneeded = () => { try { rq.result.createObjectStore("texte", { keyPath: "id" }); } catch (e) { /* rien */ } };
+      rq.onsuccess = () => resolve(rq.result);
+      rq.onerror = () => resolve(null);
+      rq.onblocked = () => resolve(null);
+    } catch (e) { resolve(null); }
+  });
+  return sbSolDbP;
+}
+// Une opération sur le magasin ; toute erreur (stockage plein, navigation privée…) donne null : l'appli marche alors comme en v80.
+function sbSolOp(mode, run) {
+  return sbSolDb().then(db => !db ? null : new Promise(resolve => {
+    try {
+      const tx = db.transaction("texte", mode);
+      const rq = run(tx.objectStore("texte"));
+      tx.oncomplete = () => resolve(rq && rq.result !== undefined ? rq.result : true);
+      tx.onerror = tx.onabort = () => resolve(null);
+    } catch (e) { resolve(null); }
+  })).catch(() => null);
+}
+const sbSolReadAll = () => sbSolOp("readonly", st => st.getAll()).then(r => Array.isArray(r) ? r : []);
+const sbSolPut = list => sbSolOp("readwrite", st => { list.forEach(x => st.put(x)); return null; });
+const sbSolDrop = ids => sbSolOp("readwrite", st => { ids.forEach(id => st.delete(id)); return null; });
+const sbSolClear = () => sbSolOp("readwrite", st => { st.clear(); return null; });
+
+// Au démarrage, une fois l'index des corrigés reçu : les textes gardés sont placés dans les sujets.
+async function sbSolApplyLocal() {
+  const rows = await sbSolReadAll();
+  if (!rows.length) return;
+  const byId = new Map([...allAnnales, ...allExercises].map(i => [i.id, i]));
+  const gone = [];
+  rows.forEach(r => {
+    const it = byId.get(r.id);
+    if (!it || !(SB.solTextIds && SB.solTextIds.has(r.id)) || typeof r.body !== "string") { gone.push(r.id); return; } // corrigé supprimé ou dépublié
+    if (it.solLoadState === "loaded") return;
+    it.solution = r.body; it.solHasText = true; it.hasSolution = true;
+    it.solLoadState = "loaded"; it.solAt = r.at || 0; it.solLocal = true;
+  });
+  if (gone.length) sbSolDrop(gone);
+}
+
+// Téléchargement de fond : 6 textes par demande, la série de l'élève d'abord, une pause entre deux demandes.
+function sbSolSyncLater() {
+  clearTimeout(SB.solSyncTimer);
+  SB.solSyncTimer = setTimeout(() => { sbSolSync().catch(() => {}); }, 2500);
+}
+async function sbSolSync() {
+  if (!SB.on || !SB.session || SB.solSyncing) return;
+  const sess = SB.session;
+  SB.solSyncing = true;
+  try {
+    const now = Date.now();
+    const mine = currentUser && currentUser.serie;
+    const conn = navigator.connection;
+    const saving = !!conn && (conn.saveData || /(^|-)2g$/.test(conn.effectiveType || "")); // économie de données ou 2G : seulement sa série
+    const order = typeof SERIE_ORDER !== "undefined" ? SERIE_ORDER : [];
+    const rank = it => it.serie === mine ? -1 : (order.indexOf(it.serie) < 0 ? 99 : order.indexOf(it.serie));
+    const todo = [...allAnnales, ...allExercises]
+      .filter(it => it.solHasText && !(it.solLoadState === "loaded" && it.solAt && now - it.solAt < SB_SOL_MAX_AGE))
+      .filter(it => !saving || it.serie === mine)
+      .sort((a, b) => rank(a) - rank(b) || (a.id < b.id ? -1 : 1));
+    for (let i = 0; i < todo.length; i += 6) {
+      while (document.hidden) { await new Promise(r => setTimeout(r, 2000)); if (SB.session !== sess) return; }
+      if (SB.session !== sess) return;
+      const batch = todo.slice(i, i + 6).filter(it => !(it.solLoadState === "loaded" && it.solAt && Date.now() - it.solAt < SB_SOL_MAX_AGE));
+      if (!batch.length) continue;
+      const ids = batch.map(it => '"' + String(it.id).replace(/"/g, "") + '"').join(",");
+      let rows;
+      try { rows = await sbGet("document_solutions", `select=document_id,body&document_id=in.(${encodeURIComponent(ids)})`); }
+      catch (e) { return; } // réseau coupé ou lent : on reprendra à la prochaine ouverture
+      if (SB.session !== sess) return;
+      const byId = new Map(batch.map(it => [it.id, it]));
+      const keep = [];
+      (rows || []).forEach(r => {
+        const it = byId.get(r.document_id);
+        if (!it || typeof r.body !== "string" || it.solLoadState === "loading") return;
+        const changed = it.solution !== r.body;
+        it.solution = r.body; it.solHasText = true; it.hasSolution = true;
+        it.solLoadState = "loaded"; it.solAt = Date.now(); it.solLocal = false;
+        keep.push({ id: it.id, body: r.body, at: it.solAt });
+        if (changed && currentViewerItem === it) sbRefreshViewerSolution();
+      });
+      if (keep.length) await sbSolPut(keep);
+      await new Promise(r => setTimeout(r, 300));
+    }
+  } finally { SB.solSyncing = false; }
+}
+// À l'ouverture d'un corrigé venu du téléphone : une seule demande en silence ; si le texte a changé, il est remplacé.
+function sbSolRevalidate(it) {
+  if (!SB.on || !SB.session || !it || !it.solLocal || it.solChecked || it.solLoading) return;
+  it.solChecked = true;
+  const sess = SB.session;
+  sbGet("document_solutions", `select=document_id,body&document_id=eq.${encodeURIComponent(it.id)}`).then(rows => {
+    if (SB.session !== sess) return;
+    const r = rows && rows[0];
+    if (!r || typeof r.body !== "string") return;
+    const changed = r.body !== it.solution;
+    it.solution = r.body; it.solAt = Date.now();
+    sbSolPut([{ id: it.id, body: r.body, at: it.solAt }]);
+    if (changed && currentViewerItem === it) sbRefreshViewerSolution();
+  }).catch(() => { it.solChecked = false; });
 }
 
 // L'index des corrigés (petit) se charge en arrière-plan : l'accueil s'ouvre sans l'attendre.
@@ -577,6 +774,7 @@ function sbStartSolutions() {
     if (!SB.session || !currentUser || currentUser.id !== uid) { sbForgetSolutions(); return; }
     if (currentUser.isAdmin) renderAdminDashboard();
     sbRefreshViewerSolution();
+    if (ok) sbSolSyncLater(); // v81 : téléchargement de fond des textes pas encore gardés sur l'appareil
   });
   SB.solPromise = p;
   return p;
@@ -666,6 +864,7 @@ async function sbEnterApp() {
   SB.lastCheck = Date.now();
   resetAuthForms();
   enterApp();
+  sbWatchLinks();
   sbStartMessages();
   sbStartAdminWatch();
   sbStartHeartbeat();
