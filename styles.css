@@ -3021,3 +3021,24 @@ a.btn-share, a.drawer-share, .dropdown-menu a.dd-link { text-decoration: none; }
 }
 .need-later:focus-visible { outline: 3px solid var(--gold-400); outline-offset: 2px; }
 .need-stats { margin: 0 0 0.8rem; padding: 0.7rem 0.85rem; border-radius: var(--radius-md); background: var(--slate-100); font-size: 0.9rem; line-height: 1.45; }
+
+/* ==================== v79 : actualiser l'application installée ==================== */
+#dd-refresh-btn .ico { margin-right: 0.45rem; }
+/* Dans l'application installée, le geste « tirer pour actualiser » est géré par actualiser.js : on coupe celui du navigateur. */
+html.est-installee, html.est-installee body { overscroll-behavior-y: contain; }
+.ptr-pastille {
+  position: fixed; top: calc(env(safe-area-inset-top, 0px) + 8px); left: 50%; z-index: 10000;
+  display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.9rem; border-radius: 999px;
+  background: var(--emerald-900); color: #fff; font-weight: 700; font-size: 0.85rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3); pointer-events: none; opacity: 0;
+  transform: translate(-50%, -64px);
+}
+.ptr-pastille .ico { width: 1.15rem; height: 1.15rem; flex: none; }
+.ptr-pastille.ptr-pret { background: var(--gold-400, #fbbf24); color: #1f2937; }
+.ptr-pastille.ptr-retour { transition: transform 0.22s ease, opacity 0.22s ease; }
+.ptr-pastille.ptr-tourne .ico { animation: ptr-tour 0.8s linear infinite; }
+@keyframes ptr-tour { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .ptr-pastille.ptr-tourne .ico { animation: none; }
+  .ptr-pastille.ptr-retour { transition: none; }
+}
