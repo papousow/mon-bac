@@ -32,6 +32,15 @@
       } catch (e) { /* adresse illisible : direct */ }
     }
 
+    // v78 : on garde sur cet appareil d'où vient la personne (lien suivi ou site d'origine), pour le noter avec son compte
+    // si elle s'inscrit. Rien n'est envoyé à ce moment-là. Une provenance « neutre » (accès direct, appli installée,
+    // navigation interne) ne remplace jamais une provenance déjà connue.
+    try {
+      var neutre = source === "direct" || source === "interne" || source === "via-app";
+      var connue = localStorage.getItem("monbac_src") || "";
+      if (first && (!connue || !neutre)) localStorage.setItem("monbac_src", source.slice(0, 40) + "|" + new Date().toISOString().slice(0, 10));
+    } catch (e) { /* stockage bloqué : la provenance ne sera simplement pas notée */ }
+
     var device = /iPad|Tablet/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua)) ? "tablette"
       : /Mobi|Android|iPhone|iPod/i.test(ua) ? "mobile" : "ordinateur";
 

@@ -274,7 +274,7 @@ async function sbOnRegister(v) {
   try {
     const data = await sbWithCaptcha(meta => sbRaw("/auth/v1/signup", {
       method: "POST",
-      body: { email: v.email, password: v.password, data: { serie: v.serie, terms_version: TERMS_VERSION }, ...(meta ? { gotrue_meta_security: meta } : {}) }
+      body: { email: v.email, password: v.password, data: { serie: v.serie, terms_version: TERMS_VERSION, ...(sbStoredSource() ? { signup_source: sbStoredSource() } : {}) }, ...(meta ? { gotrue_meta_security: meta } : {}) }
     }));
     const user = data && (data.user || (data.id ? data : null));
     if (user && Array.isArray(user.identities) && user.identities.length === 0) {
@@ -404,6 +404,32 @@ function sbStartHeartbeat() {
 }
 function sbStopHeartbeat() { clearInterval(SB.hbTimer); SB.hbTimer = null; }
 
+// ---------- v78 : d'où vient l'élève (noté avec son compte à l'inscription) ----------
+// compteur.js garde sur l'appareil « provenance|date » (lien suivi ou site d'origine). On l'envoie une seule fois,
+// avec l'inscription (e-mail) ou juste après la première connexion (Google). Valable 30 jours.
+const SB_SRC_RE = /^[a-z0-9][a-z0-9.-]{0,39}$/;
+function sbStoredSource() {
+  try {
+    const raw = localStorage.getItem("monbac_src") || "";
+    const [s, d] = raw.split("|");
+    if (!s || !SB_SRC_RE.test(s)) return "";
+    const t = Date.parse(d || "");
+    if (!t || Date.now() - t > 30 * 24 * 3600 * 1000) return "";
+    return s;
+  } catch (e) { return ""; }
+}
+// Compte créé il y a moins de 24 h et sans provenance : on la note (le serveur refuse tout autre cas).
+function sbSyncSignupSource(profile) {
+  try {
+    const s = sbStoredSource();
+    if (!s || !profile || profile.signup_source) return;
+    const age = Date.now() - Date.parse(profile.created_at || "");
+    if (!(age >= 0 && age < 24 * 3600 * 1000)) return;
+    profile.signup_source = s;
+    sbApi("/rest/v1/rpc/set_my_signup_source", { method: "POST", body: { p_source: s } }).catch(() => { profile.signup_source = ""; });
+  } catch (e) { /* la provenance est facultative */ }
+}
+
 // ---------- Données de l'utilisateur ----------
 const SB_DELETED_MSG = "Ce compte a été supprimé par l'administration MON BAC. Tu peux créer un nouveau compte avec la même adresse e-mail.";
 async function sbLoadMe() {
@@ -419,6 +445,7 @@ async function sbLoadMe() {
     sbGet("payments", `select=id&user_id=eq.${uid}&status=eq.pending&limit=1`)
   ]);
   const isAdmin = roles.some(r => r.role === "admin");
+  if (!isAdmin) sbSyncSignupSource(prof[0]);
   const passUntil = active === true && !isAdmin && last.length ? last[0].ends_at : "";
   SB.me = {
     profile: prof[0] || {},
@@ -828,6 +855,7 @@ function sbNormalizePhone(raw) {
   return null;
 }
 function sbProfileCardRefresh() {
+  sbNeedCardRefresh();
   const card = document.getElementById("profile-card");
   if (!card) return;
   const u = currentUser;
@@ -1496,6 +1524,78 @@ async function sbStudentSendMessage(e) {
   }
 }
 
+// ---------- v78 : « Dis-nous ce qu'il te faut » ----------
+// Une demande est un message normal de l'élève à l'administration, dont la première ligne commence par « 📩 Demande ».
+// Elle passe par la messagerie qui existe déjà : mêmes protections (un élève n'écrit que pour lui, 20 messages par heure).
+const SB_NEED_TYPES = { sujet: "Un sujet qui manque", corrige: "Un corrigé", cours: "Un cours", autre: "Autre chose" };
+const SB_NEED_PREFIX = "📩 Demande";
+function sbNeedCardRefresh() {
+  const c = document.getElementById("need-card");
+  if (!c) return;
+  const u = currentUser;
+  c.classList.toggle("hidden", !(SB.on && u && !u.isAdmin && u.serie));
+}
+function sbNeedOpen() {
+  if (!SB.on || !currentUser || currentUser.isAdmin) return;
+  const f = document.getElementById("form-need");
+  if (f) f.reset();
+  document.getElementById("need-alert").classList.add("hidden");
+  document.getElementById("need-form-view").classList.remove("hidden");
+  document.getElementById("need-done-view").classList.add("hidden");
+  const sel = document.getElementById("need-serie");
+  if (sel && SERIES_LIST.some(x => x.code === currentUser.serie)) sel.value = currentUser.serie;
+  document.getElementById("need-count").textContent = "0 / 500";
+  openModal("need-modal");
+}
+function sbNeedCount() {
+  const ta = document.getElementById("need-text");
+  document.getElementById("need-count").textContent = ta.value.length + " / 500";
+}
+async function sbNeedSubmit(e) {
+  e.preventDefault();
+  if (!SB.on || !currentUser || currentUser.isAdmin) return;
+  const type = document.getElementById("need-type").value;
+  const serie = document.getElementById("need-serie").value;
+  const what = document.getElementById("need-what").value.trim().replace(/\s+/g, " ");
+  const text = document.getElementById("need-text").value.trim();
+  const box = document.getElementById("need-alert");
+  const fail = m => { box.textContent = m; box.classList.remove("hidden", "success"); };
+  if (!SB_NEED_TYPES[type]) { fail("Choisis ce qu'il te faut : un sujet, un corrigé, un cours ou autre chose."); return; }
+  if (!SERIES_LIST.some(x => x.code === serie)) { fail("Choisis ta série."); return; }
+  if (text.length < 5) { fail("Écris en quelques mots ce qu'il te faut (au moins 5 lettres)."); return; }
+  const body = (SB_NEED_PREFIX + " · " + SB_NEED_TYPES[type] + " · " + serie + (what ? " · " + what.slice(0, 80) : "") + "\n" + text.slice(0, 500)).slice(0, 1000);
+  const btn = document.getElementById("need-submit");
+  btn.disabled = true;
+  btn.textContent = "Envoi…";
+  try {
+    await sbInsert("messages", { user_id: currentUser.id, kind: "info", sender: "student", title: "Message du candidat", body });
+    document.getElementById("need-form-view").classList.add("hidden");
+    document.getElementById("need-done-view").classList.remove("hidden");
+    sbLoadMessages().catch(() => {});
+  } catch (err) {
+    fail(/trop de messages/i.test(String(err && err.message)) ? "Tu as envoyé beaucoup de messages. Réessaie dans un moment." : sbAuthMessage(err));
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Envoyer ma demande";
+  }
+}
+function sbNeedGoMessages() {
+  closeModal("need-modal");
+  switchMainView("messages");
+}
+// Admin : résumé des demandes reçues (affiché en tête de la rubrique Discussions).
+function sbNeedStatsHtml(rows) {
+  const asks = (rows || []).filter(m => m.sender === "student" && String(m.body || "").startsWith(SB_NEED_PREFIX));
+  if (!asks.length) return "";
+  const by = {};
+  asks.forEach(m => {
+    const k = Object.values(SB_NEED_TYPES).find(t => String(m.body).split("\n")[0].includes(" · " + t + " · ")) || "Autre chose";
+    by[k] = (by[k] || 0) + 1;
+  });
+  const parts = Object.entries(by).map(([k, n]) => `${esc(k.toLowerCase())} : ${n}`).join(" • ");
+  return `<div class="need-stats">📩 <strong>${asks.length} demande${asks.length > 1 ? "s" : ""} de contenu</strong> reçue${asks.length > 1 ? "s" : ""} (${parts}). Elles portent « 📩 Demande » en première ligne.</div>`;
+}
+
 // Admin : écrire à un élève depuis sa fiche.
 async function sbAdminSendMessage(userId) {
   const box = document.getElementById("admin-msg-text");
@@ -1682,11 +1782,11 @@ function sbRenderAdminChats() {
     if (m.sender === "student" && !m.read_at) g.unread++;
     groups.set(m.user_id, g);
   });
-  list.innerHTML = groups.size ? [...groups].map(([uid, g]) => `
+  list.innerHTML = sbNeedStatsHtml(SB_ADMIN.rows) + (groups.size ? [...groups].map(([uid, g]) => `
     <button class="chat-row${g.unread ? " unread" : ""}" data-id="${esc(uid)}" onclick="sbAdminOpenChat(this.dataset.id)">
       <div class="chat-row-top"><strong>${esc(sbStudentName(uid))}${g.unread ? ` <span class="msg-badge">${g.unread}</span>` : ""}</strong><time>${esc(sbMsgDate(g.last.created_at))}</time></div>
       <p>${g.last.sender === "admin" ? "Toi : " : ""}${esc(g.last.body)}</p>
-    </button>`).join("") : `<div class="todo-empty">Aucune discussion pour le moment. Quand un candidat écrira à l'administration, sa discussion apparaîtra ici.</div>`;
+    </button>`).join("") : `<div class="todo-empty">Aucune discussion pour le moment. Quand un candidat écrira à l'administration, sa discussion apparaîtra ici.</div>`);
 }
 
 function sbRenderThread() {

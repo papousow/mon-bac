@@ -3005,3 +3005,19 @@ a.btn-share, a.drawer-share, .dropdown-menu a.dd-link { text-decoration: none; }
 .b27-panel { padding: 0.1rem 0.75rem 0.85rem; }
 .b27-panel .b27-subjects { margin-bottom: 0; }
 @media (prefers-reduced-motion: reduce) { .b27-chev { transition: none; } }
+
+/* ---------- v78 : « Dis-nous ce qu'il te faut » ---------- */
+.need-card {
+  background: var(--surface); color: var(--ink-900);
+  border: 1px solid var(--slate-200, rgba(0, 0, 0, 0.12)); border-left: 5px solid var(--gold-500);
+  border-radius: var(--radius-md); padding: 1rem 1.1rem 1.1rem; margin: 1.4rem 0 1rem; box-shadow: var(--shadow-sm); max-width: 640px;
+}
+.need-card h3 { margin: 0 0 0.3rem; font-size: 1.08rem; }
+.need-card p { margin: 0 0 0.8rem; font-size: 0.9rem; line-height: 1.5; color: var(--slate-600); }
+.need-btn { min-height: 48px; }
+.need-later {
+  display: block; width: 100%; min-height: 44px; margin-top: 0.4rem; border: none; background: transparent;
+  color: var(--slate-600); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer;
+}
+.need-later:focus-visible { outline: 3px solid var(--gold-400); outline-offset: 2px; }
+.need-stats { margin: 0 0 0.8rem; padding: 0.7rem 0.85rem; border-radius: var(--radius-md); background: var(--slate-100); font-size: 0.9rem; line-height: 1.45; }

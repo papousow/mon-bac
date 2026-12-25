@@ -68,6 +68,16 @@ async function visitesCharger() {
     const sel = document.getElementById("visites-periode");
     const days = sel ? parseInt(sel.value, 10) || 30 : 30;
     const s = await sbApi("/rest/v1/rpc/page_view_stats", { method: "POST", body: { p_days: days } });
+    // v78 : d'où viennent les inscrits (provenance notée avec le compte ; les comptes plus anciens n'en ont pas)
+    let ins = null;
+    try {
+      const since = Date.now() - days * 24 * 3600 * 1000;
+      const profs = await sbGetAll("profiles", "select=signup_source,created_at&order=created_at.desc");
+      const recents = profs.filter(p => Date.parse(p.created_at) >= since);
+      const by = new Map();
+      recents.forEach(p => { const k = p.signup_source || ""; by.set(k, (by.get(k) || 0) + 1); });
+      ins = { total: recents.length, rows: [...by].map(([source, n]) => ({ source, n })).sort((a, b) => b.n - a.n) };
+    } catch (e) { ins = null; /* la colonne n'existe pas encore : on n'affiche pas ce bloc */ }
     const kpi = (lbl, o) => `
       <div class="kpi-card">
         <span class="kpi-label">${lbl}</span>
@@ -90,6 +100,11 @@ async function visitesCharger() {
           <h3>D'où viennent les visiteurs</h3>
           ${visitesBarres(s.sources, r => visitesNomSource(r.source), r => r.visits, "visite(s)")}
         </div>
+        ${ins ? `<div class="chart-box">
+          <h3>D'où viennent les inscrits (${s.days} jours)</h3>
+          ${visitesBarres(ins.rows, r => r.source ? visitesNomSource(r.source) : "Provenance non notée", r => r.n, "inscrit(s)")}
+          <p class="form-hint">${ins.total} inscrit(s) sur la période. « Provenance non notée » : comptes créés avant le suivi, ou ouverts sans lien suivi mémorisé sur l'appareil.</p>
+        </div>` : ""}
         <div class="chart-box">
           <h3>Appareils utilisés</h3>
           ${visitesBarres(s.devices, r => VISITES_APPAREILS[r.device] || r.device, r => r.visits, "visite(s)")}

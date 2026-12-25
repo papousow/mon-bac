@@ -12,7 +12,7 @@
   <!-- Thèmes (Émeraude, Océan, Nuit) : appliqués avant l'affichage, pour éviter tout clignotement -->
   <script src="theme.js?v=51"></script>
   <!-- v66 : le compteur de visites se charge en premier (async, 2,7 Ko) : une visite est comptée même si la personne quitte avant la fin du chargement du site. -->
-  <script src="compteur.js?v=1" async></script>
+  <script src="compteur.js?v=2" async></script>
   <!-- v41 : si une session est gardée sur cet appareil, on n'affiche PAS la page de connexion pendant que le site la rouvre (écran d'attente à la place) : plus d'aller-retour visible à l'actualisation. -->
   <script>(function () { try { var s = JSON.parse(localStorage.getItem("monbac_sb_session") || "null"); if (s && s.access_token && s.refresh_token && s.user) document.documentElement.classList.add("sb-restoring"); } catch (e) { /* stockage bloqué : la page de connexion s'affiche normalement */ } })();</script>
   <title>MON BAC — Annales, Exercices, Devoirs, Cours & Corrigés du Baccalauréat (Mali)</title>
@@ -21,7 +21,7 @@
   <!-- Polices : chargées sans bloquer l'affichage (la page de connexion apparaît tout de suite avec les polices du téléphone, puis les polices MON BAC prennent le relais). -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap"></noscript>
-  <link rel="stylesheet" href="styles.css?v=77" />
+  <link rel="stylesheet" href="styles.css?v=78" />
   <link rel="stylesheet" href="modern.css?v=74" />
   <!-- v70 : icône MB pour Google et les navigateurs : fichier favicon.ico à la racine (48 x 48 et plus, carré plein, sans coins transparents) + version PNG 192 x 192. -->
   <link rel="icon" href="/favicon.ico" sizes="48x48">
@@ -393,6 +393,61 @@
         <button type="submit" class="btn-primary-full" id="pf-submit">Enregistrer et continuer</button>
         <button type="button" class="btn-outline-sm" id="pf-decline">Me déconnecter</button>
       </form>
+    </div>
+  </div>
+
+  <!-- ==================== v78 : DIS-NOUS CE QU'IL TE FAUT ==================== -->
+  <div id="need-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="need-title">
+    <div class="modal-card modal-md">
+      <div class="modal-header">
+        <h3 id="need-title">Dis-nous ce qu'il te faut</h3>
+        <button class="modal-close" type="button" aria-label="Fermer" onclick="closeModal('need-modal')">&times;</button>
+      </div>
+      <div id="need-form-view">
+        <p class="modal-sub">Un sujet, un corrigé, un cours ou autre chose : écris-le ici. Ta demande arrive à l'administration et la réponse te revient dans ✉️ Messagerie.</p>
+        <form id="form-need" novalidate onsubmit="sbNeedSubmit(event)">
+          <div id="need-alert" class="auth-alert hidden" role="alert"></div>
+          <div class="form-group">
+            <label for="need-type">Il me faut</label>
+            <select id="need-type" required>
+              <option value="">Choisis</option>
+              <option value="sujet">Un sujet qui manque</option>
+              <option value="corrige">Un corrigé</option>
+              <option value="cours">Un cours</option>
+              <option value="autre">Autre chose</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="need-serie">Ma série</label>
+            <select id="need-serie" required>
+              <option value="TSECO">TSECO (Économie)</option>
+              <option value="TSE">TSE (Sciences Exactes)</option>
+              <option value="TSEXP">TSEXP (Expérimentales)</option>
+              <option value="TSS">TSS (Sciences Sociales)</option>
+              <option value="TLL">TLL (Lettres &amp; Langues)</option>
+              <option value="TAL">TAL (Arts &amp; Lettres)</option>
+              <option value="STG">STG (Gestion)</option>
+              <option value="STI">STI (Techniques industrielles)</option>
+              <option value="BAC-PRO">BAC-PRO (Bac professionnel)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="need-what">Matière, année ou chapitre</label>
+            <input type="text" id="need-what" maxlength="80" placeholder="Ex : Mathématiques 2019 (facultatif)" autocomplete="off" />
+          </div>
+          <div class="form-group">
+            <label for="need-text">Ta demande</label>
+            <textarea id="need-text" maxlength="500" rows="4" placeholder="Explique en quelques mots ce qu'il te faut." required oninput="sbNeedCount()"></textarea>
+            <p class="field-hint" id="need-count">0 / 500</p>
+          </div>
+          <button type="submit" class="btn-primary-full" id="need-submit">Envoyer ma demande</button>
+        </form>
+      </div>
+      <div id="need-done-view" class="hidden">
+        <p class="modal-sub"><strong>Merci !</strong> Ta demande est envoyée à l'administration. Tu verras la réponse dans ✉️ Messagerie.</p>
+        <button type="button" class="btn-primary-full" onclick="sbNeedGoMessages()">Ouvrir la messagerie</button>
+        <button type="button" class="need-later" onclick="closeModal('need-modal')">Fermer</button>
+      </div>
     </div>
   </div>
 
@@ -798,6 +853,13 @@
 
       <!-- Série → matières → sujets (v37) -->
       <div id="home-matieres"></div>
+
+      <!-- v78 : « Dis-nous ce qu'il te faut » (élèves connectés) -->
+      <section id="need-card" class="need-card hidden" aria-labelledby="need-title-card">
+        <h3 id="need-title-card">Il te manque un sujet, un corrigé ou un cours ?</h3>
+        <p>Dis-nous ce qu'il te faut : MON BAC lit chaque demande et s'en sert pour savoir quoi ajouter en premier.</p>
+        <button type="button" class="btn-primary-full need-btn" onclick="sbNeedOpen()">💬 Dis-nous ce qu'il te faut</button>
+      </section>
 
       <!-- Résultats de recherche -->
       <p id="catalog-count" class="result-count hidden"></p>
@@ -1476,8 +1538,8 @@
   <script src="data.js?v=51"></script>
   <script src="config.js?v=65"></script>
   <script src="supabase.js?v=73"></script>
-  <script src="bac2027.js?v=77"></script>
-  <script src="app.js?v=77"></script>
+  <script src="bac2027.js?v=78"></script>
+  <script src="app.js?v=78"></script>
   <script src="lot.js?v=51"></script>
   <script src="modern.js?v=54"></script>
   <script src="partage.js?v=60"></script>

@@ -647,6 +647,7 @@ function enterApp() {
 
   if (currentUser.isAdmin) {
     const pcard = document.getElementById("profile-card"); if (pcard) pcard.classList.add("hidden");
+    const ncard = document.getElementById("need-card"); if (ncard) ncard.classList.add("hidden");
     document.querySelectorAll(".admin-only").forEach(el => el.classList.remove("hidden"));
     renderAdminDashboard();
     switchMainView("admin");
