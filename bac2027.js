@@ -5,7 +5,8 @@
 // v55 : en plus du comptage, chaque rapport peut avoir des sujets d'entraînement (énoncé + corrigé) construits par MON BAC.
 // v56 : la rubrique s'ouvre sur la liste des matières (une carte par matière, rangées par série) ; on touche une matière pour entrer dedans.
 // v57 : bouton « Télécharger en PDF » sur chaque matière et chaque sujet d'entraînement (PDF fabriqués sur l'appareil, voir bac2027-pdf.js).
-const BAC27 = { reports: [], chapters: [], sujets: [], loaded: false, failed: false, loading: null, sel: null };
+// v76 : la liste est un menu : chaque série est un volet fermé ; on touche une série pour voir ses matières (au lieu de tout faire défiler).
+const BAC27 = { reports: [], chapters: [], sujets: [], loaded: false, failed: false, loading: null, sel: null, open: {} };
 
 const BAC27_PRIO = {
   prioritaire: { label: "À réviser en priorité", cls: "p1" },
@@ -371,22 +372,58 @@ function bac27ScrollTop() {
   const el = document.getElementById("bac27-root");
   if (el) window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + window.scrollY - 76));
 }
-function bac27Pick(id) { BAC27.sel = id; renderBac27(); bac27ScrollTop(); }
-function bac27Back() { BAC27.sel = null; renderBac27(); bac27ScrollTop(); }
+function bac27Pick(id) {
+  const r = BAC27.reports.find(x => x.id === id);
+  if (r) BAC27.open[r.serie] = true; // au retour, la série d'où l'on vient reste ouverte
+  BAC27.sel = id; renderBac27(); bac27ScrollTop();
+}
+function bac27Back() {
+  const cur = BAC27.reports.find(r => r.id === BAC27.sel);
+  BAC27.sel = null; renderBac27();
+  // retour sur la série d'où l'on vient, pas tout en haut de la liste
+  const sec = cur && [...document.querySelectorAll("#bac27-root .b27-serie")].find(s => s.dataset.b27serie === cur.serie);
+  if (sec) window.scrollTo(0, Math.max(0, sec.getBoundingClientRect().top + window.scrollY - 76));
+  else bac27ScrollTop();
+}
+// v76 : ouvre ou ferme le volet d'une série, sans refaire toute la liste (la page ne saute pas).
+function bac27ToggleSerie(btn) {
+  const sec = btn.closest(".b27-serie"), panel = sec && sec.querySelector(".b27-panel");
+  if (!sec || !panel) return;
+  const open = !sec.classList.contains("open");
+  sec.classList.toggle("open", open);
+  panel.hidden = !open;
+  btn.setAttribute("aria-expanded", open ? "true" : "false");
+  BAC27.open[sec.dataset.b27serie] = open;
+}
 // Les séries dans l'ordre d'apparition (la série de l'élève d'abord), chacune avec ses matières.
 function bac27Groups(reports) {
   const m = new Map();
   reports.forEach(r => { if (!m.has(r.serie)) m.set(r.serie, []); m.get(r.serie).push(r); });
   return [...m.entries()];
 }
+// v76 : un menu de séries. Chaque série est un bouton qui ouvre ou ferme le volet de ses matières.
+// Une seule série disponible : son volet est ouvert d'office (rien à choisir).
 function bac27ListHtml(reports) {
-  return bac27Groups(reports).map(([serie, list]) => {
+  const groups = bac27Groups(reports), single = groups.length === 1;
+  const hint = single ? "" : `<p class="b27-hint">Touche une série pour voir ses matières.</p>`;
+  return hint + `<div class="b27-menu">` + groups.map(([serie, list], i) => {
     const mine = currentUser && serie === currentUser.serie;
     const nm = typeof mpSerieName === "function" ? mpSerieName(serie) : "";
-    return `<div class="home-head b27-serie-head"><h3>Série ${esc(serie)} · ${bac27Plural(list.length, "matière", "matières")}${mine ? ` <span class="b27-mine">ta série</span>` : ""}</h3>
-      <p>${nm ? esc(nm) + ". " : ""}Choisis une matière pour entrer dedans.</p></div>
-      <div class="home-subjects b27-subjects">${list.map(bac27SubjectCard).join("")}</div>`;
-  }).join("");
+    const open = single || !!BAC27.open[serie];
+    const pid = `b27-panel-${i}`;
+    return `<section class="b27-serie${open ? " open" : ""}" data-b27serie="${esc(serie)}">
+      <button type="button" class="b27-serie-btn" aria-expanded="${open}" aria-controls="${pid}" onclick="bac27ToggleSerie(this)">
+        <span class="b27-serie-txt">
+          <span class="b27-serie-name">Série ${esc(serie)}${mine ? ` <span class="b27-mine">ta série</span>` : ""}</span>
+          <span class="b27-serie-sub">${nm ? esc(nm) + " · " : ""}${bac27Plural(list.length, "matière", "matières")}</span>
+        </span>
+        <span class="b27-chev" aria-hidden="true"></span>
+      </button>
+      <div class="b27-panel" id="${pid}" role="region" aria-label="Matières de la série ${esc(serie)}"${open ? "" : " hidden"}>
+        <div class="home-subjects b27-subjects">${list.map(bac27SubjectCard).join("")}</div>
+      </div>
+    </section>`;
+  }).join("") + `</div>`;
 }
 
 function renderBac27() {

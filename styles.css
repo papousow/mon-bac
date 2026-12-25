@@ -2989,3 +2989,19 @@ a.btn-share, a.drawer-share, .dropdown-menu a.dd-link { text-decoration: none; }
 }
 .dropdown-menu a.dd-link:hover { background: var(--slate-100); }
 .dropdown-menu a.dd-link .ico { margin-right: 0.45rem; }
+
+/* ---------- v76 : Objectif BAC 2027 en menu : une série = un volet qui s'ouvre au toucher ---------- */
+.b27-hint { margin: 0.2rem 0 0.8rem; font-size: 0.9rem; color: var(--slate-600); }
+.b27-menu { display: flex; flex-direction: column; gap: 0.6rem; margin-bottom: 1.2rem; }
+.b27-serie { background: var(--surface); border: 1px solid var(--slate-200); border-radius: var(--radius-md); overflow: hidden; }
+.b27-serie.open { border-color: var(--gold-300); }
+.b27-serie-btn { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; width: 100%; min-height: 3.75rem; padding: 0.7rem 0.95rem; background: transparent; border: 0; text-align: left; font: inherit; color: var(--ink-900); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.b27-serie-btn:focus-visible { outline: 3px solid var(--gold-400); outline-offset: -3px; }
+.b27-serie-name { display: block; font-size: 1.1rem; font-weight: 800; line-height: 1.25; }
+.b27-serie-sub { display: block; margin-top: 0.15rem; font-size: 0.84rem; line-height: 1.35; color: var(--slate-600); }
+.b27-serie-name .b27-mine { margin-left: 0.35rem; }
+.b27-chev { flex: none; width: 0.6rem; height: 0.6rem; margin: 0 0.3rem 0.2rem 0; border-right: 2.5px solid var(--ink-800); border-bottom: 2.5px solid var(--ink-800); transform: rotate(45deg); transition: transform 0.2s ease; }
+.b27-serie.open .b27-chev { transform: translateY(0.25rem) rotate(-135deg); }
+.b27-panel { padding: 0.1rem 0.75rem 0.85rem; }
+.b27-panel .b27-subjects { margin-bottom: 0; }
+@media (prefers-reduced-motion: reduce) { .b27-chev { transition: none; } }
