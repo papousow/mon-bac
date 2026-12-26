@@ -1,11 +1,11 @@
-/* MON BAC v80 : service worker de l'application installable.
+/* MON BAC v82 : service worker de l'application installable.
    Règles : il ne touche QUE aux pages et fichiers de mon-bac.site (même origine, méthode GET).
    Les appels à la base MON BAC (Supabase), au paiement et aux PDF passent directement, sans rien garder.
    Les pages sont d'abord redemandées au réseau : une mise à jour du site arrive dès la prochaine ouverture.
    Si le réseau met plus de 3 secondes à répondre, on montre tout de suite la copie gardée (le réseau continue et la met à jour).
    Les fichiers .js et .css portant une version (?v=80) ne changent jamais : on les sert depuis la copie gardée, sans attendre le réseau.
    Le cache sert aussi de secours quand l'élève n'a plus de connexion. */
-const CACHE = "monbac-v81";
+const CACHE = "monbac-v82";
 const DELAI_RESEAU = 3000; // ms : au-delà, la page gardée s'affiche pendant que le réseau continue
 const PRECACHE = ["/", "/favicon.png", "/icons/icon-192.png"];
 const TYPES_GARDES = /^(text\/html|text\/css|application\/javascript|text\/javascript|application\/manifest\+json|application\/json|image\/png|image\/x-icon|image\/vnd\.microsoft\.icon|image\/svg\+xml|font\/)/;

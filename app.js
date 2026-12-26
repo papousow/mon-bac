@@ -1650,14 +1650,15 @@ function visibleViewerPane() {
   return st.classList.contains("hidden") ? document.getElementById("viewer-solution-pane") : st;
 }
 
-// Imprimer : un PDF s'ouvre à part (impression du lecteur de l'appareil), un texte s'imprime directement.
+// Imprimer : un texte s'imprime directement. v82 : un PDF ne s'imprime pas (il se lit dans le lecteur de MON BAC, sans impression ni téléchargement).
 function printViewer() {
-  const link = visibleViewerPane().querySelector('a.btn-link-big[target="_blank"]');
-  if (link) {
-    if ((link.getAttribute("href") || "").startsWith("sb:")) { link.click(); return; }
-    window.open(link.href, "_blank", "noopener");
+  const pane = visibleViewerPane();
+  if (pane.querySelector('a[href^="sb:"], a[data-pdf="1"]')) {
+    alert("L'impression des PDF n'est pas disponible. Lis le document directement dans MON BAC.");
     return;
   }
+  const link = pane.querySelector('a.btn-link-big[target="_blank"]');
+  if (link) { window.open(link.href, "_blank", "noopener"); return; }
   window.print();
 }
 

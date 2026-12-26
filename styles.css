@@ -3042,3 +3042,11 @@ html.est-installee, html.est-installee body { overscroll-behavior-y: contain; }
   .ptr-pastille.ptr-tourne .ico { animation: none; }
   .ptr-pastille.ptr-retour { transition: none; }
 }
+
+/* ===== v82 : les PDF se lisent dans le site, sans téléchargement ni impression ===== */
+.mbv-ro, .mbv-ro * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.mbv-ro .mbv-pg canvas { pointer-events: none; }
+.mbv-pgn { flex: none; min-width: 3rem; text-align: center; font-size: 0.78rem; font-variant-numeric: tabular-nums; opacity: 0.92; }
+.mbv-again { margin-top: 0.7rem; min-height: 40px; padding: 0.4rem 1rem; border: 0; border-radius: 0.6rem; background: var(--emerald-700); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.viewer-card:has(.viewer-body:not(.hidden) a[href^="sb:"]) .btn-print-pdf { display: none; }
+@media print { html.mbv-lock body { display: none !important; } }

@@ -261,7 +261,10 @@ function sbPresign(links) {
 function sbLinkOf(a) {
   const ref = String(a.getAttribute("href") || "").slice(3);
   const i = ref.indexOf("/");
-  return i > 0 ? { bucket: ref.slice(0, i), path: ref.slice(i + 1) } : null;
+  if (i <= 0) return null;
+  const path = ref.slice(i + 1);
+  if (a.dataset.pdf === "1" || /\.pdf$/i.test(path)) return null; // v82 : les PDF se lisent dans le lecteur du site (pas de lien à préparer)
+  return { bucket: ref.slice(0, i), path };
 }
 function sbWatchLinks() {
   if (SB.linkObs || !window.MutationObserver) return;
@@ -1286,7 +1289,16 @@ async function sbBoot() {
     e.preventDefault();
     const ref = a.getAttribute("href").slice(3);
     const i = ref.indexOf("/");
-    sbOpenFile(ref.slice(0, i), ref.slice(i + 1));
+    const bucket = ref.slice(0, i), path = ref.slice(i + 1);
+    // v82 : un PDF s'ouvre dans le lecteur de MON BAC (lecture seule, ni téléchargement ni impression) ; les autres fichiers gardent leur ouverture.
+    if (typeof MBREAD !== "undefined" && (a.dataset.pdf === "1" || /\.pdf$/i.test(path))) {
+      const vm = document.getElementById("viewer-modal"), vt = document.getElementById("viewer-title");
+      const what = bucket === "corriges" ? "Corrigé" : "Sujet";
+      const title = vm && !vm.classList.contains("hidden") && vt && vt.textContent.trim() ? vt.textContent.trim() + " · " + what : what;
+      MBREAD.open(bucket, path, { title, returnTo: a });
+      return;
+    }
+    sbOpenFile(bucket, path);
   }, true);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") sbRefreshAccess(false); });
 
@@ -2145,16 +2157,20 @@ async function sbAdminDeleteItem(item) {
 async function sbFilesHtml(metas, session, bucket) {
   const parts = [];
   for (const m of metas) {
+    const kind = fileKind(m);
+    if (kind === "pdf") {
+      // v82 : le PDF s'ouvre dans le lecteur du site (lien « sb: » ; aucune adresse de fichier n'est écrite dans la page, aucun lien à demander)
+      if (session !== viewerSession) return null;
+      parts.push(`<div class="file-item"><a class="btn-link-big" href="sb:${esc(bucket)}/${esc(m.path || m.key)}" data-pdf="1" rel="noopener">Ouvrir le PDF 📄</a><p class="link-note">${esc(m.name)}</p></div>`);
+      continue;
+    }
     let url = "";
     try { url = await sbSignedUrl(bucket, m.path || m.key); } catch (err) { url = ""; }
     if (session !== viewerSession) return null;
     if (!url) { parts.push(`<div class="file-item"><p class="link-note">« ${esc(m.name)} » n'est pas disponible pour ton compte.</p></div>`); continue; }
     const ext = extOf(m.name);
-    const kind = fileKind(m);
     if (kind === "image" && INLINE_IMAGE_EXT.includes(ext)) {
       parts.push(`<figure class="file-item"><img src="${esc(url)}" alt="${esc(m.name)}" loading="lazy"><figcaption><a href="${esc(url)}" target="_blank" rel="noopener">Ouvrir la photo en grand</a></figcaption></figure>`);
-    } else if (kind === "pdf") {
-      parts.push(`<div class="file-item"><a class="btn-link-big" href="${esc(url)}" target="_blank" rel="noopener">Ouvrir le PDF 📄</a><p class="link-note">${esc(m.name)}</p></div>`);
     } else {
       const what = kind === "word" ? "le document Word" : "la photo";
       parts.push(`<div class="file-item"><a class="btn-link-big" href="${esc(url)}" target="_blank" rel="noopener">Télécharger ${what} ⬇</a><p class="link-note">${esc(m.name)}</p></div>`);
