@@ -254,5 +254,21 @@ html.js-reveal .reveal { transition-delay: var(--reveal-delay, 0s); }
   }
   .drawer-logout:hover { background: rgba(254, 202, 202, 0.1); }
 }
+/* ---------- v83 : ordinateur — flèches ⬆ ⬇ et barre visible pour faire défiler le menu de gauche ---------- */
+.nav-scroll { display: none; }
+@media (min-width: 901px) {
+  #student-nav { scrollbar-width: thin; scrollbar-color: rgba(251, 191, 36, 0.6) transparent; }
+  .nav-scroll {
+    position: fixed; left: 96px; z-index: 47; width: 40px; height: 40px; padding: 0; border-radius: 50%;
+    align-items: center; justify-content: center; cursor: pointer; font: inherit; font-size: 1.3rem; font-weight: 800; line-height: 1;
+    background: var(--gold-400, #fbbf24); color: var(--emerald-950, #022c22); border: 2px solid rgba(255, 255, 255, 0.85);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  }
+  .nav-scroll.is-on { display: flex; }
+  .nav-scroll:hover { filter: brightness(1.08); }
+  .nav-scroll:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  .nav-scroll-down { bottom: calc(var(--nav-foot-h, 84px) + 10px); }
+  .nav-scroll-up { top: calc(var(--nav-head-h, 76px) + 8px); }
+}
 @media print { .app-shell { padding-left: 0; } }
 

@@ -189,3 +189,47 @@
     });
   });
 })();
+
+/* ==================== MON BAC v83 : le menu de gauche se fait défiler avec ⬆ ⬇ (ordinateur) ====================
+   Deux boutons ronds apparaissent seulement quand le menu est plus haut que la fenêtre ; les flèches ↑ ↓ du clavier
+   font aussi défiler le menu quand la souris est dessus (ou qu'un de ses boutons a le focus). */
+(function () {
+  "use strict";
+  var nav = document.getElementById("student-nav");
+  var up = document.getElementById("nav-scroll-up"), down = document.getElementById("nav-scroll-down");
+  if (!nav || !up || !down) return;
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function wide() { return window.matchMedia ? window.matchMedia("(min-width: 901px)").matches : window.innerWidth >= 901; }
+  function scrollNav(dy) {
+    try { nav.scrollBy({ top: dy, behavior: reduce ? "auto" : "smooth" }); } catch (e) { nav.scrollTop += dy; }
+  }
+  var pending = false;
+  function update() {
+    pending = false;
+    var head = nav.querySelector(".drawer-head"), foot = nav.querySelector(".drawer-foot");
+    if (head) nav.style.setProperty("--nav-head-h", head.offsetHeight + "px");
+    if (foot) nav.style.setProperty("--nav-foot-h", foot.offsetHeight + "px");
+    var scrollable = wide() && nav.scrollHeight > nav.clientHeight + 4;
+    up.classList.toggle("is-on", scrollable && nav.scrollTop > 4);
+    down.classList.toggle("is-on", scrollable && nav.scrollTop + nav.clientHeight < nav.scrollHeight - 4);
+  }
+  function later() { if (pending) return; pending = true; window.requestAnimationFrame(update); }
+  nav.addEventListener("scroll", later, { passive: true });
+  window.addEventListener("resize", later, { passive: true });
+  window.addEventListener("load", later);
+  if ("MutationObserver" in window) new MutationObserver(later).observe(nav, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+  if ("ResizeObserver" in window) new ResizeObserver(later).observe(nav);
+  up.addEventListener("click", function () { scrollNav(-Math.round(nav.clientHeight * 0.6)); });
+  down.addEventListener("click", function () { scrollNav(Math.round(nav.clientHeight * 0.6)); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !wide()) return;
+    var t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    var over = nav.contains(document.activeElement) || (nav.matches && nav.matches(":hover"));
+    if (!over || nav.scrollHeight <= nav.clientHeight + 4) return;
+    e.preventDefault();
+    scrollNav(e.key === "ArrowDown" ? 120 : -120);
+  });
+  later();
+})();

@@ -2,6 +2,11 @@
 
 Site de révision du Baccalauréat (Mali). Les comptes, les sujets et les corrigés sont gérés par Supabase.
 
+## Menu de gauche défilable et case du lot vidée (v83)
+
+Sur ordinateur, quand le menu de gauche est plus haut que la fenêtre, une barre de défilement dorée et deux boutons ronds ⬆ ⬇ apparaissent ; les flèches ↑ ↓ du clavier font aussi défiler le menu quand la souris est dessus. Dans l'espace admin, une fois un lot publié, la case « Zip du lot », l'aperçu et la barre sont vidés et le bouton « Envoyer et publier le lot » s'éteint (en cas d'arrêt à mi-parcours, le zip reste choisi pour relancer).
+Fichiers : `modern.js`, `modern.css`, `lot.js`, `index.html`, cache `monbac-v83`.
+
 ## PDF en lecture seule (v82)
 
 Les PDF des sujets et des corrigés s'ouvrent dans un lecteur intégré à MON BAC (`lecteur.js`, bibliothèque pdf.js 6.2.108 sous licence Apache-2.0 dans `lib/pdfjs/`, avec ses polices et décodeurs d'images). Pas de bouton Télécharger, Imprimer ou Enregistrer, pas de lien direct vers le fichier, pas d'onglet du navigateur : les pages sont dessinées sur l'écran. Clic droit, copier, glisser, Ctrl/Cmd + S / P / U et l'impression de la page sont bloqués ; le bouton Imprimer de la fenêtre du sujet est masqué quand le document est un PDF.

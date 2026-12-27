@@ -137,6 +137,16 @@
     return out;
   }
 
+  // v83 : vide la case « Zip du lot », l'aperçu et la barre (le message final reste affiché)
+  function lotReset() {
+    LOT = null;
+    const input = $("lot-file"); if (input) input.value = "";
+    $("lot-info").textContent = "";
+    $("lot-bar").style.width = "0%";
+    $("lot-bar-wrap").classList.add("hidden");
+    $("lot-send").disabled = true;
+  }
+
   async function lotSend() {
     if (!LOT || !LOT.plan) return;
     if (!(typeof SB !== "undefined" && SB.on)) { setMsg("L'import de lot demande le mode serveur (connexion à Supabase).", "ko"); return; }
@@ -164,12 +174,13 @@
         sent++; done++; bar();
       }
       renderCatalog(); renderExerciseSection(); renderRubriques(); renderAdminDashboard();
-      setMsg("Terminé : " + sent + " fiche(s) publiée(s)" + (skipped ? ", " + skipped + " déjà présente(s) (sautée(s))" : "") + ".", "ok");
+      lotReset(); // v83 : la case est vidée une fois le lot publié, pour ne pas renvoyer le même lot par erreur
+      setMsg("Terminé : " + sent + " fiche(s) publiée(s)" + (skipped ? ", " + skipped + " déjà présente(s) (sautée(s))" : "") + ". La case est vide : choisis le lot suivant.", "ok");
     } catch (err) {
       renderCatalog(); renderExerciseSection(); renderRubriques(); renderAdminDashboard();
       setMsg("Arrêt à la fiche " + (done + 1) + "/" + total + " : " + (err.message || "erreur inconnue") + " — " + sent + " fiche(s) déjà publiée(s). Relance le bouton : les fiches déjà publiées sont sautées.", "ko");
     }
-    btn.disabled = false; input.disabled = false;
+    btn.disabled = !LOT; input.disabled = false; // v83 : après un lot publié, le bouton reste éteint tant qu'un nouveau zip n'est pas choisi
   }
 
   document.addEventListener("DOMContentLoaded", () => {
