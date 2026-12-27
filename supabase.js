@@ -1395,6 +1395,48 @@ async function sbProcessPayment(e) {
 // puis y envoie l'élève. Le Pass est activé par la fonction « chariow-pulse », quand Chariow confirme le paiement.
 const SB_PAYRET_KEY = "monbac_pay_return";
 let sbPayReturnFlag = false;
+
+// v85 : si l'élève ferme la page de paiement avec « OK » (au lieu de « Pour revenir sur le site du marchand »), le site rouvre sans
+// « /?paiement=retour » et ne revérifiait rien. Maintenant, à l'ouverture du paiement, le site note l'heure dans ce téléphone seulement
+// (rien n'est envoyé au serveur) ; au retour (ouverture, retour au premier plan) il revérifie le Pass tout seul.
+// La même note évite de payer deux fois : un nouveau paiement lancé peu après le premier demande d'abord de vérifier.
+const SB_PAYSTART_KEY = "monbac_pay_started", SB_PAYSEEN_KEY = "monbac_pay_seen";
+const SB_PAYWAIT = 45 * 60 * 1000; // un paiement lancé reste « en cours » 45 minutes
+const SB_PAYSOON = 8000;           // pas de revérification dans les 8 secondes qui suivent l'ouverture du paiement
+function sbPayMark() {
+  const t = Date.now();
+  SB.payStartMem = t; SB.payStartUser = currentUser ? currentUser.id : "";
+  try {
+    localStorage.setItem(SB_PAYSTART_KEY, t + "|" + SB.payStartUser);
+    localStorage.removeItem(SB_PAYSEEN_KEY);
+  } catch (e) { /* la mémoire de la page suffit */ }
+  SB.paySeen = 0;
+}
+// Heure du paiement lancé par CET élève et encore « en cours », sinon 0.
+function sbPayStarted() {
+  let t = SB.payStartMem || 0, who = SB.payStartUser || "";
+  try {
+    const raw = localStorage.getItem(SB_PAYSTART_KEY);
+    if (raw) { const i = raw.indexOf("|"); t = Number(i < 0 ? raw : raw.slice(0, i)) || 0; who = i < 0 ? "" : raw.slice(i + 1); }
+  } catch (e) { /* ignoré */ }
+  const age = Date.now() - t;
+  if (!(t > 0 && age > -60000 && age < SB_PAYWAIT)) return 0;
+  if (who && currentUser && currentUser.id && who !== currentUser.id) return 0; // le paiement d'un autre compte sur ce téléphone
+  return t;
+}
+function sbPayClear() {
+  SB.payStartMem = 0; SB.payStartUser = ""; SB.paySeen = 0;
+  try { localStorage.removeItem(SB_PAYSTART_KEY); localStorage.removeItem(SB_PAYSEEN_KEY); } catch (e) { /* ignoré */ }
+}
+function sbPaySeenGet() {
+  let s = SB.paySeen || 0;
+  try { s = Number(localStorage.getItem(SB_PAYSEEN_KEY)) || s; } catch (e) { /* ignoré */ }
+  return s;
+}
+function sbPaySeenSet(t) {
+  SB.paySeen = t;
+  try { localStorage.setItem(SB_PAYSEEN_KEY, String(t)); } catch (e) { /* ignoré */ }
+}
 const sbEl = id => document.getElementById(id);
 const sbSleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -1461,6 +1503,15 @@ async function payOnline(e) {
   if (!SB.on || !currentUser || currentUser.isAdmin || SB.payBusy) return;
   const phone = sbPayPhone(sbEl("pay-phone-online").value);
   if (!phone) { alert("Entre ton numéro malien à 8 chiffres, par exemple 76 12 34 56."); return; }
+  // v85 : un paiement vient d'être lancé et le Pass n'est pas encore actif : on évite de payer deux fois.
+  const earlier = sbPayStarted();
+  if (earlier) {
+    const mins = Math.max(1, Math.round((Date.now() - earlier) / 60000));
+    if (!confirm(`Tu as lancé un paiement il y a ${mins} min.\n\nSi tu as payé, ton Pass s'active tout seul : ne paie pas une 2e fois.\n\nOK : payer à nouveau 1 000 FCFA.\nAnnuler : vérifier mon paiement.`)) {
+      sbPayReturnCheck(true).catch(() => {});
+      return;
+    }
+  }
   const btn = document.querySelector("#form-pay-online button[type=submit]");
   const label = btn.textContent;
   SB.payBusy = true;
@@ -1473,6 +1524,7 @@ async function payOnline(e) {
     if (typeof url !== "string" || !/^https:\/\//i.test(url)) throw new Error("Le paiement en ligne n'a pas pu s'ouvrir. Réessaie dans un instant.");
     leaving = true;
     btn.textContent = "Redirection vers Chariow…";
+    sbPayMark(); // v85 : on note l'heure du départ vers le paiement (voir plus haut)
     location.href = url;
   } catch (err) {
     const d = err && err.data;
@@ -1526,13 +1578,27 @@ function sbPayReturnCapture() {
     history.replaceState(null, "", location.pathname + (rest ? "?" + rest : "") + location.hash);
   } catch (e) { /* sans effet : l'élève ouvre simplement le site */ }
 }
-async function sbPayReturnCheck() {
+// force = true : l'élève demande lui-même la vérification (« Annuler : vérifier mon paiement »).
+async function sbPayReturnCheck(force) {
   let flag = sbPayReturnFlag;
   try { if (sessionStorage.getItem(SB_PAYRET_KEY)) { flag = true; sessionStorage.removeItem(SB_PAYRET_KEY); } } catch (e) { /* ignoré */ }
   sbPayReturnFlag = false;
-  if (!flag || !currentUser || currentUser.isAdmin) return;
+  // v85 : retour sans « ?paiement=retour » (page fermée avec « OK ») : on se fie à la note faite à l'ouverture du paiement.
+  // Elle ne déclenche la vérification qu'une seule fois par paiement lancé (sauf si l'élève la demande).
+  const started = sbPayStarted();
+  // (pas dans les 8 secondes qui suivent le départ : un « Retour » immédiat depuis la page de paiement n'ouvre rien)
+  if (!flag && started && (force || (Date.now() - started >= SB_PAYSOON && sbPaySeenGet() !== started))) flag = true;
+  if (!flag || !currentUser || currentUser.isAdmin || SB.payChecking) return;
+  SB.payChecking = true;
+  try {
+    if (started) sbPaySeenSet(started);
+    await sbPayReturnRun();
+  } finally { SB.payChecking = false; }
+}
+async function sbPayReturnRun() {
   const modal = sbEl("payment-modal");
   const showOk = () => {
+    sbPayClear(); // v85 : paiement confirmé, la note du départ n'a plus lieu d'être
     const end = currentUser.passUntil ? new Date(currentUser.passUntil) : null;
     const until = end && !isNaN(end) ? end.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : "";
     sbPayReceipt({
@@ -1543,7 +1609,7 @@ async function sbPayReturnCheck() {
   openModal("payment-modal");
   if (currentUser.hasPass) { showOk(); return; }
   sbPayReceipt({ check: "⏳", title: "On vérifie ton paiement…", text: "Dès qu'il est confirmé, ton Pass Annuel s'active tout seul. Garde cette fenêtre ouverte.", open: false, details: "" });
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 30; i++) { // v85 : 30 essais (environ 2 minutes) au lieu de 20
     await sbSleep(i === 0 ? 1500 : 4000);
     if (modal.classList.contains("hidden")) return;
     await sbRefreshAccess(true);
@@ -1558,6 +1624,18 @@ async function sbPayReturnCheck() {
     details: digits ? `<a class="btn-link-big" href="https://wa.me/${digits}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Écrire à l'administration sur WhatsApp</a>` : ""
   });
 }
+
+// v85 : retour au premier plan après le paiement (page fermée avec « OK », bouton « retour » du navigateur).
+// Pas dans les 8 secondes qui suivent le départ ; une seule vérification par paiement lancé (voir sbPayReturnCheck).
+function sbPayResume() {
+  if (!SB.on || !currentUser || currentUser.isAdmin) return;
+  const t = sbPayStarted();
+  if (!t || Date.now() - t < SB_PAYSOON) return;
+  sbPayReturnCheck().catch(() => {});
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") sbPayResume(); });
+window.addEventListener("pageshow", ev => { if (ev.persisted) sbPayResume(); });
+window.addEventListener("focus", sbPayResume);
 
 async function sbAdminReload() {
   await sbLoadAdminData();
