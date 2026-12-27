@@ -272,3 +272,17 @@ html.js-reveal .reveal { transition-delay: var(--reveal-delay, 0s); }
 }
 @media print { .app-shell { padding-left: 0; } }
 
+
+/* ==================== MON BAC v84 : zones à toucher d'au moins 44 px sur téléphone ====================
+   Audit qualité du 27 déc. 2026 : onglets Inscription / Connexion (36 px), case des conditions (20 px),
+   liens sous le formulaire de connexion (17 px de haut), points du carrousel (26 px). Seule la taille de la zone touchable change. */
+.auth-tab { min-height: 44px; }
+.terms-check { min-height: 44px; align-items: center; }
+.terms-check input { width: 24px; height: 24px; margin-top: 0; }
+.auth-legal a {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.35rem; box-sizing: border-box;
+}
+@media (max-width: 860px) {
+  .carousel-dots { gap: 0; }
+  .carousel-dots button { width: 44px; height: 44px; }
+}
