@@ -143,7 +143,7 @@ function bac27LockHtml(hidden, kind) {
   return `<div class="b27-lock">
     <strong>🔒 ${hidden} ${word}${hidden > 1 ? "s" : ""}${sujets ? " d'entraînement" : ""}</strong>
     <p>${sujets ? "L'énoncé complet et le corrigé détaillé de chaque sujet d'entraînement." : "Le classement complet, ce que demande chaque sujet et ce qu'il faut retenir, chapitre par chapitre."}</p>
-    <button type="button" class="btn-gold-sm" onclick="openModal('payment-modal')"><svg class="ico" aria-hidden="true"><use href="#i-crown"/></svg>Ouvrir avec le Pass Annuel · 1 000 FCFA</button>
+    <button type="button" class="btn-gold-sm" onclick="openModal('payment-modal')"><svg class="ico" aria-hidden="true"><use href="#i-target"/></svg>Ouvrir avec le Pass Annuel · 1 000 FCFA</button>
   </div>`;
 }
 

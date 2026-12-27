@@ -2849,7 +2849,7 @@ function mpFrDate(d) { return d.toLocaleDateString("fr-FR", { day: "numeric", mo
 function mpPassHtml() {
   const u = currentUser;
   if (!u || u.isAdmin) return "";
-  const go = `<button type="button" class="btn-gold-sm" onclick="switchMainView('bac2027')"><svg class="ico" aria-hidden="true"><use href="#i-crown"/></svg>Voir Objectif BAC 2027</button>`;
+  const go = `<button type="button" class="btn-gold-sm" onclick="switchMainView('bac2027')"><svg class="ico" aria-hidden="true"><use href="#i-target"/></svg>Voir Objectif BAC 2027</button>`;
   if (u.hasPass) {
     let when = "";
     const end = u.passUntil ? new Date(u.passUntil) : null;
@@ -2862,7 +2862,7 @@ function mpPassHtml() {
   if (u.pendingPayment) {
     return `<div class="mp-card mp-pass"><strong>⏳ Demande de Pass en cours</strong><p>Ton paiement est en cours de vérification. Tu seras prévenu dans ta messagerie dès que « Objectif BAC 2027 » est ouvert.</p></div>`;
   }
-  return `<div class="mp-card mp-pass"><strong>👑 Objectif BAC 2027</strong><p>Les sujets et les corrigés sont gratuits. Cette rubrique montre les chapitres qui reviennent le plus dans les sujets passés (Pass Annuel : 1 000 FCFA pour 12 mois).</p>${go}</div>`;
+  return `<div class="mp-card mp-pass"><strong>🎯 Objectif BAC 2027</strong><p>Les sujets et les corrigés sont gratuits. Cette rubrique montre les chapitres qui reviennent le plus dans les sujets passés (Pass Annuel : 1 000 FCFA pour 12 mois).</p>${go}</div>`;
 }
 
 function mpSuggestion(items, plan) {

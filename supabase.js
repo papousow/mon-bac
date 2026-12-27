@@ -1718,7 +1718,7 @@ async function sbAdminPayment(id, action) {
 // Les messages sont créés par la base (bienvenue, demande reçue, Pass activé ou arrêté, paiement refusé) ou par l'administration.
 let sbMsgTimer = null;
 let sbToastTimer = null;
-const SB_MSG_ICON = { bienvenue: "👋", pass: "👑", paiement: "💳", info: "✉️", nouveau: "🆕" };
+const SB_MSG_ICON = { bienvenue: "👋", pass: "🎯", paiement: "💳", info: "✉️", nouveau: "🆕" };
 
 function sbStartMessages() {
   const nav = document.getElementById("nav-messages");
