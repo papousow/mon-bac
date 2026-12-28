@@ -2099,7 +2099,7 @@ function sbNeedStatsHtml(rows) {
     by[k] = (by[k] || 0) + 1;
   });
   const parts = Object.entries(by).map(([k, n]) => `${esc(k.toLowerCase())} : ${n}`).join(" • ");
-  return `<div class="need-stats">📩 <strong>${asks.length} demande${asks.length > 1 ? "s" : ""} de contenu</strong> reçue${asks.length > 1 ? "s" : ""} (${parts}). Elles portent « 📩 Demande » en première ligne.</div>`;
+  return `<div class="need-stats">📩 <strong>${asks.length} demande${asks.length > 1 ? "s" : ""} de contenu</strong> reçue${asks.length > 1 ? "s" : ""} : ${parts}.</div>`;
 }
 
 // Admin : écrire à un élève depuis sa fiche.
@@ -2149,8 +2149,8 @@ function sbStartAdminWatch() {
   ["admintab-todo", "admintab-chat"].forEach(id => { const b = sbById(id); if (b) b.classList.toggle("hidden", !adm); });
   if (!adm) return;
   SB_ADMIN.baseTitle = document.title.replace(/^\(\d+\)\s*/, "");
-  SB_ADMIN.seenPay = new Set(); SB_ADMIN.seenMsg = new Set(); SB_ADMIN.first = true; SB_ADMIN.openUser = null; SB_ADMIN.rows = [];
-  switchAdminTab("todo");
+  SB_ADMIN.seenPay = new Set(); SB_ADMIN.seenMsg = new Set(); SB_ADMIN.first = true; SB_ADMIN.openUser = null; SB_ADMIN.rows = []; SB_ADMIN.chatFilter = "all";
+  switchAdminTab("home"); // v91 : on arrive sur l'accueil (vue d'ensemble)
   sbAdminPoll();
   if (!SB_ADMIN.timer) {
     SB_ADMIN.timer = setInterval(() => { if (document.visibilityState === "visible") sbAdminPoll(); }, 10000);
@@ -2211,6 +2211,7 @@ function sbAdminBadges() {
   const np = SB_ADMIN.pending.length, nm = SB_ADMIN.unread.length;
   const set = (id, n) => { const b = sbById(id); if (!b) return; b.textContent = n > 99 ? "99+" : String(n); b.classList.toggle("hidden", n === 0); };
   set("todo-badge", np); set("chat-badge", nm); set("admin-nav-badge", np + nm);
+  if (typeof admRenderTodo === "function") admRenderTodo(); // v91 : tuiles « À traiter » de l'accueil
   if (SB_ADMIN.baseTitle) document.title = (np + nm > 0 ? `(${np + nm}) ` : "") + SB_ADMIN.baseTitle;
 }
 
@@ -2273,26 +2274,79 @@ async function sbAdminRefreshChats() {
   sbRenderAdminChats();
 }
 
-function sbRenderAdminChats() {
-  const list = sbById("admin-chat-list"), th = sbById("admin-chat-thread");
-  if (!list || !th) return;
-  if (SB_ADMIN.openUser) {
-    list.classList.add("hidden"); th.classList.remove("hidden");
-    sbRenderThread();
-    return;
+// v91 : initiales pour la pastille ronde (jamais plus de deux lettres)
+function sbInitials(name) {
+  const w = String(name || "").trim().split(/\s+/).filter(Boolean);
+  if (!w.length) return "?";
+  return ((w[0][0] || "") + (w.length > 1 ? (w[w.length - 1][0] || "") : "")).toUpperCase();
+}
+
+// Une demande de contenu : première ligne « 📩 Demande · Type · Série · Matière », puis le texte de l'élève.
+function sbChatPreview(m) {
+  const body = String(m.body || "");
+  const mine = m.sender === "admin";
+  if (!mine && body.startsWith(SB_NEED_PREFIX)) {
+    const parts = body.split("\n");
+    const head = parts[0].slice(SB_NEED_PREFIX.length).replace(/^[\s·]+/, "");
+    return { need: true, tag: head, text: parts.slice(1).join(" ").replace(/\s+/g, " ").trim() };
   }
-  th.classList.add("hidden"); list.classList.remove("hidden");
+  return { need: false, tag: "", text: (mine ? "Toi : " : "") + body.replace(/\s+/g, " ").trim() };
+}
+
+function sbRenderAdminChats() {
+  const panel = sbById("admin-tab-chat"), list = sbById("admin-chat-list"), th = sbById("admin-chat-thread"), fl = sbById("admin-chat-filters");
+  if (!list || !th) return;
+  const open = SB_ADMIN.openUser;
+  if (panel) panel.classList.toggle("chat-open", !!open);
+  th.classList.toggle("hidden", !open);
   const groups = new Map();
   SB_ADMIN.rows.forEach(m => {
-    const g = groups.get(m.user_id) || { last: m, unread: 0 };
+    const g = groups.get(m.user_id) || { last: m, unread: 0, need: false };
     if (m.sender === "student" && !m.read_at) g.unread++;
+    if (m.sender === "student" && String(m.body || "").startsWith(SB_NEED_PREFIX)) g.need = true;
     groups.set(m.user_id, g);
   });
-  list.innerHTML = sbNeedStatsHtml(SB_ADMIN.rows) + (groups.size ? [...groups].map(([uid, g]) => `
-    <button class="chat-row${g.unread ? " unread" : ""}" data-id="${esc(uid)}" onclick="sbAdminOpenChat(this.dataset.id)">
-      <div class="chat-row-top"><strong>${esc(sbStudentName(uid))}${g.unread ? ` <span class="msg-badge">${g.unread}</span>` : ""}</strong><time>${esc(sbMsgDate(g.last.created_at))}</time></div>
-      <p>${g.last.sender === "admin" ? "Toi : " : ""}${esc(g.last.body)}</p>
-    </button>`).join("") : `<div class="todo-empty">Aucune discussion pour le moment. Quand un candidat écrira à l'administration, sa discussion apparaîtra ici.</div>`);
+  const all = [...groups];
+  const nUnread = all.filter(([, g]) => g.unread > 0).length, nNeed = all.filter(([, g]) => g.need).length;
+  const f = SB_ADMIN.chatFilter || "all";
+  if (fl) {
+    const chip = (k, label, n) => `<button type="button" class="adm-chip${f === k ? " active" : ""}" aria-pressed="${f === k}" data-f="${k}" onclick="sbAdminChatFilter(this.dataset.f)">${label}<span>${n}</span></button>`;
+    fl.innerHTML = chip("all", "Toutes", all.length) + chip("unread", "Non lues", nUnread) + chip("need", "Demandes", nNeed);
+  }
+  const shown = all.filter(([, g]) => f === "unread" ? g.unread > 0 : f === "need" ? g.need : true);
+  list.innerHTML = sbNeedStatsHtml(SB_ADMIN.rows) + (shown.length ? shown.map(([uid, g]) => {
+    const st = allStudents.find(x => x.id === uid) || {};
+    const pv = sbChatPreview(g.last);
+    return `
+    <button class="chat-row${g.unread ? " unread" : ""}${uid === open ? " active" : ""}" data-id="${esc(uid)}" onclick="sbAdminOpenChat(this.dataset.id)">
+      <span class="chat-av" aria-hidden="true">${esc(sbInitials(sbStudentName(uid)))}</span>
+      <span class="chat-row-body">
+        <span class="chat-row-top"><strong class="chat-name">${esc(sbStudentName(uid))}</strong><time>${esc(sbMsgDate(g.last.created_at))}</time></span>
+        <span class="chat-row-meta">${st.serie ? `<span class="tag-serie">${esc(st.serie)}</span>` : ""}${pv.need ? `<span class="chat-tag">📩 ${esc(pv.tag)}</span>` : ""}</span>
+        <span class="chat-prev">${esc(pv.text)}</span>
+      </span>
+      ${g.unread ? `<span class="msg-badge">${g.unread}</span>` : ""}
+    </button>`;
+  }).join("") : `<div class="todo-empty">${all.length ? "Aucune discussion dans ce filtre." : "Aucune discussion pour le moment. Quand un candidat écrira à l'administration, sa discussion apparaîtra ici."}</div>`);
+  if (open) sbRenderThread();
+}
+
+function sbAdminChatFilter(k) {
+  SB_ADMIN.chatFilter = k;
+  sbRenderAdminChats();
+}
+
+const SB_QUICK_REPLIES = [
+  ["Merci", "Bonjour, merci pour ton message. Nous le traitons et revenons vers toi."],
+  ["Pass activé", "Ton Pass est activé. Bonne révision !"],
+  ["Demande reçue", "Ta demande est bien reçue. Nous regardons ce que nous pouvons ajouter et nous te répondons ici."]
+];
+function sbAdminQuick(i) {
+  const ta = sbById("admin-reply-text");
+  if (!ta || !SB_QUICK_REPLIES[i]) return;
+  const t = SB_QUICK_REPLIES[i][1];
+  ta.value = ta.value.trim() ? ta.value.trim() + "\n" + t : t;
+  ta.focus();
 }
 
 function sbRenderThread() {
@@ -2301,13 +2355,19 @@ function sbRenderThread() {
   const s = allStudents.find(x => x.id === uid) || {};
   const msgs = SB_ADMIN.rows.filter(m => m.user_id === uid).slice().reverse();
   if (!sbById("admin-thread-msgs")) {
+    const pr = (typeof presenceOf === "function") ? presenceOf(s) : null;
     th.innerHTML = `<div class="chat-thread-head">
-        <button class="admin-btn-xs" onclick="sbAdminCloseChat()">← Retour</button>
-        <strong>${esc(s.name || "Candidat")}</strong>
-        <span>${s.serie ? `<span class="tag-serie">${esc(s.serie)}</span> • ` : ""}${s.hasPass ? "Pass actif" : "Sans Pass"}</span>
+        <button class="admin-btn-xs chat-back" onclick="sbAdminCloseChat()">← Retour</button>
+        <span class="chat-av" aria-hidden="true">${esc(sbInitials(s.name))}</span>
+        <div class="chat-thread-id">
+          <strong>${esc(s.name || "Candidat")}</strong>
+          <span>${s.serie ? `<span class="tag-serie">${esc(s.serie)}</span> • ` : ""}${s.hasPass ? "Pass actif" : "Sans Pass"}${pr ? ` • ${pr.online ? "en ligne" : esc(pr.text)}` : ""}</span>
+        </div>
+        ${s.id ? `<button class="admin-btn-xs" data-id="${esc(s.id)}" onclick="viewStudentDetail(this.dataset.id)">👁️ Fiche</button>` : ""}
       </div>
       <div id="admin-thread-msgs" class="chat-msgs"></div>
       <div class="chat-reply">
+        <div class="adm-chips adm-quick-replies" role="group" aria-label="Réponses rapides">${SB_QUICK_REPLIES.map((q, i) => `<button type="button" class="adm-chip" onclick="sbAdminQuick(${i})">${esc(q[0])}</button>`).join("")}</div>
         <textarea id="admin-reply-text" maxlength="1000" rows="3" placeholder="Ta réponse au candidat…"></textarea>
         <button class="msg-send" onclick="sbAdminReply()">Envoyer</button>
       </div>`;

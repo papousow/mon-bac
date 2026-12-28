@@ -2281,13 +2281,14 @@ function renderAdminPresence() {
 function renderAdminDashboard() {
   const totalStudents = allStudents.length;
   const paidStudents = allStudents.filter(s => s.hasPass).length;
-  const conversion = totalStudents > 0 ? Math.round((paidStudents / totalStudents) * 100) : 0;
+  // v91 : une décimale (1 Pass sur 292 élèves = 0,3 % et non « 0 % »)
+  const conversion = totalStudents > 0 ? Math.round((paidStudents / totalStudents) * 1000) / 10 : 0;
   const revenue = paidStudents * 1000;
   const totalContent = shownAnnales().length + shownExercises().length + shownRubriques().length;
 
   document.getElementById("kpi-total-students").textContent = totalStudents;
   document.getElementById("kpi-paid-students").textContent = paidStudents;
-  document.getElementById("kpi-conversion").textContent = `Taux de conversion : ${conversion}%`;
+  document.getElementById("kpi-conversion").textContent = `Taux de conversion : ${conversion.toLocaleString("fr-FR")} %`;
   document.getElementById("kpi-revenue").textContent = revenue.toLocaleString("fr-FR") + " FCFA";
   document.getElementById("kpi-total-items").textContent = totalContent;
 
@@ -2298,12 +2299,15 @@ function renderAdminDashboard() {
   renderAdminPresence();
   if (typeof visitesMarquerAdmin === "function") visitesMarquerAdmin();
   if (SB.on && typeof sbRenderAdminTodo === "function") sbRenderAdminTodo();
+  if (typeof renderAdminHome === "function") renderAdminHome(); // v91 : accueil, puces, résumés
 }
 
 function switchAdminTab(tabName) {
+  if (!document.getElementById("admin-tab-" + tabName)) tabName = "home";
   document.querySelectorAll(".admin-subtab").forEach(b => b.classList.toggle("active", b.dataset.admintab === tabName));
   document.querySelectorAll(".admin-panel").forEach(p => p.classList.add("hidden"));
   document.getElementById("admin-tab-" + tabName).classList.remove("hidden");
+  if (typeof admAfterTab === "function") admAfterTab(tabName); // v91 : barre collée sous l'en-tête, défilement, rendu de l'accueil
   if (SB.on && tabName === "chat" && typeof sbAdminRefreshChats === "function") sbAdminRefreshChats().catch(() => {});
   if (tabName === "visites" && typeof visitesCharger === "function") visitesCharger();
   if (SB.on && tabName === "todo" && typeof sbRenderAdminTodo === "function") sbRenderAdminTodo();
@@ -2333,6 +2337,7 @@ function renderAdminStudents() {
           : `${list.length} élève(s) affiché(s) sur ${allStudents.length} inscrit(s).`);
   }
 
+  if (typeof admSyncStudentChips === "function") admSyncStudentChips();
   const tbody = document.getElementById("admin-students-tbody");
   if (!list.length) {
     tbody.innerHTML = `<tr><td colspan="6" class="empty-cell" style="text-align:center;padding:1.4rem;color:var(--slate-500);">${allStudents.length ? "Aucun élève ne correspond à cette recherche." : "Aucun élève inscrit pour le moment. Les comptes créés sur cet appareil apparaîtront ici."}</td></tr>`;
