@@ -437,8 +437,23 @@ function initAuthTabs() {
   });
 
   // Soumission Inscription
+  // v88 : un seul envoi à la fois. Sur une connexion lente, un deuxième ou un troisième appui sur le bouton renvoyait le même e-mail au serveur (erreur de doublon). Pendant la création du compte, le bouton est grisé et les nouveaux envois sont ignorés. Le serveur coupe l'appel au bout de 20 s : le bouton se libère alors tout seul.
+  let regBusy = false;
   formReg.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (regBusy) return;
+    regBusy = true;
+    const btn = formReg.querySelector('button[type="submit"]');
+    const label = btn ? btn.textContent : "";
+    if (btn) { btn.disabled = true; btn.textContent = "Création du compte…"; }
+    try {
+      await registerSubmit();
+    } finally {
+      regBusy = false;
+      if (btn) { btn.disabled = false; btn.textContent = label; }
+    }
+  });
+  async function registerSubmit() {
     // v62 : l'inscription ne demande plus que la série, l'e-mail et le mot de passe. Nom, ville, lycée et WhatsApp se complètent après la connexion (carte « Complète ton profil »).
     const serie = document.getElementById("reg-serie").value;
     const email = document.getElementById("reg-email").value.trim().toLowerCase();
@@ -486,7 +501,7 @@ function initAuthTabs() {
     saveStorage();
     resetAuthForms();
     enterApp();
-  });
+  }
 
   // Soumission Connexion
   formLog.addEventListener("submit", async (e) => {
