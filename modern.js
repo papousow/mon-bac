@@ -227,9 +227,13 @@
     var t = e.target;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
     var over = nav.contains(document.activeElement) || (nav.matches && nav.matches(":hover"));
-    if (!over || nav.scrollHeight <= nav.clientHeight + 4) return;
+    if (!over) return;
     e.preventDefault();
-    scrollNav(e.key === "ArrowDown" ? 120 : -120);
+    var bas = e.key === "ArrowDown";
+    /* v87 : le menu défile tant qu'il peut ; sinon (menu entier visible, ou bout atteint) la touche fait défiler la page. */
+    var peut = bas ? nav.scrollTop + nav.clientHeight < nav.scrollHeight - 1 : nav.scrollTop > 0;
+    if (peut) scrollNav(bas ? 120 : -120);
+    else { try { window.scrollBy({ top: bas ? 120 : -120, behavior: reduce ? "auto" : "smooth" }); } catch (err) { window.scrollBy(0, bas ? 120 : -120); } }
   });
   later();
 })();

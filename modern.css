@@ -219,7 +219,7 @@ html.js-reveal .reveal { transition-delay: var(--reveal-delay, 0s); }
   #student-nav {
     position: fixed; top: 0; left: 0; bottom: 0; z-index: 45; width: 232px; box-sizing: border-box;
     display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0.15rem;
-    overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
+    overflow-x: hidden; overflow-y: auto; overscroll-behavior: auto;
     padding: 0 0.6rem; background: var(--emerald-950); color: var(--white);
     border-right: 1px solid rgba(255, 255, 255, 0.08); box-shadow: 4px 0 24px rgba(0, 0, 0, 0.18);
   }
@@ -254,6 +254,7 @@ html.js-reveal .reveal { transition-delay: var(--reveal-delay, 0s); }
   }
   .drawer-logout:hover { background: rgba(254, 202, 202, 0.1); }
 }
+/* ---------- v87 : ordinateur — la molette sur le menu de gauche fait défiler la page quand le menu n'a rien à défiler (overscroll-behavior: auto ci-dessus) ---------- */
 /* ---------- v83 : ordinateur — flèches ⬆ ⬇ et barre visible pour faire défiler le menu de gauche ---------- */
 .nav-scroll { display: none; }
 @media (min-width: 901px) {
