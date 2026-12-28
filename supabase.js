@@ -449,6 +449,7 @@ async function sbOnNewPassword(p1, p2) {
 
 async function sbSignOut() {
   const s = SB.session;
+  sbProgressStop(s && s.access_token); // v90 : dernier envoi du suivi, avec la clé de session encore valide
   sbClearSession();
   sbUrlCache.clear(); sbSignFlight.clear();
   allAnnales = []; allExercises = []; allStudents = []; allTransactions = []; SB.messages = [];
@@ -483,6 +484,189 @@ function sbStartHeartbeat() {
   }
 }
 function sbStopHeartbeat() { clearInterval(SB.hbTimer); SB.hbTimer = null; }
+
+// ---------- v90 : le suivi de l'élève est gardé avec son compte ----------
+// Fiches faites, favoris, planning de la semaine et dernière fiche ouverte : une ligne par élève dans la table user_progress,
+// lisible et modifiable par lui seul (règles d'accès de la base). Le site garde toujours sa copie sur l'appareil : sans réseau, rien ne bloque.
+// « base » = l'heure du serveur à la dernière synchro de cet appareil ; « dirty » = des changements pas encore envoyés.
+const SB_PROG_MAX_IDS = 2000;
+const SB_PROG_DEBOUNCE_MS = 3000;
+const SB_PROG_RETRY_MS = 60000;
+const SB_PROG_RESYNC_MS = 10 * 60 * 1000;
+function sbProgOn() { return !!(SB.on && SB.session && currentUser && currentUser.id && !currentUser.isAdmin); }
+function sbProgGet(n, uid) { try { return localStorage.getItem("monbac_prog_" + n + "_" + uid); } catch (e) { return null; } }
+function sbProgSet(n, uid, v) {
+  try {
+    if (v == null) localStorage.removeItem("monbac_prog_" + n + "_" + uid);
+    else localStorage.setItem("monbac_prog_" + n + "_" + uid, v);
+  } catch (e) { /* stockage plein ou bloqué : on continue sans */ }
+}
+function sbProgIds(list) {
+  const out = [], seen = new Set();
+  (Array.isArray(list) ? list : []).forEach(x => {
+    if (typeof x === "string" && x && x.length <= 64 && !seen.has(x)) { seen.add(x); out.push(x); }
+  });
+  return out.slice(-SB_PROG_MAX_IDS);
+}
+function sbProgPlan(p) {
+  if (!p || typeof p !== "object" || !Array.isArray(p.days) || p.days.length !== 7) return null;
+  const fin = {};
+  if (p.fin && typeof p.fin === "object") {
+    for (let i = 0; i < 7; i++) { const v = p.fin[i]; if (typeof v === "string" && v && v.length <= 64) fin[i] = v; }
+  }
+  return {
+    days: p.days.map(d => String(d == null ? "" : d).slice(0, 80)),
+    done: [0, 1, 2, 3, 4, 5, 6].map(i => !!(p.done && p.done[i])),
+    week: /^\d{4}-W\d{2}$/.test(String(p.week)) ? String(p.week) : "",
+    fin
+  };
+}
+function sbProgSame(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+function sbProgUnion(first, second) { return sbProgIds(first.concat(second)); }
+function sbProgLocal() {
+  return {
+    done: sbProgIds(completed),
+    favs: sbProgIds(favorites),
+    plan: sbProgPlan(mpLoad("plan", null)),
+    last: (() => { const l = mpLoad("last", ""); return typeof l === "string" ? l.slice(0, 120) : ""; })()
+  };
+}
+// Sur un appareil partagé, le suivi gardé sur l'appareil appartient à un seul compte : un autre élève ne le reçoit pas.
+function sbProgClaimDevice() {
+  if (!SB.on || !currentUser || !currentUser.id || currentUser.isAdmin) return;
+  const uid = currentUser.id;
+  let owner = null;
+  try { owner = localStorage.getItem("monbac_prog_owner"); } catch (e) { /* ignoré */ }
+  if (owner && owner !== uid) {
+    SB.progApplying = true;
+    try { completed = []; favorites = []; saveStorage(); } finally { SB.progApplying = false; }
+    sbProgSet("base", uid, null);
+    sbProgSet("dirty", uid, null);
+  }
+  try { localStorage.setItem("monbac_prog_owner", uid); } catch (e) { /* ignoré */ }
+}
+function sbProgressChanged() {
+  if (SB.progApplying || !sbProgOn()) return;
+  sbProgSet("dirty", currentUser.id, "1");
+  SB.progVer = (SB.progVer || 0) + 1;
+  clearTimeout(SB.progTimer);
+  SB.progTimer = setTimeout(() => { sbProgressPush(false); }, SB_PROG_DEBOUNCE_MS);
+}
+// Envoie le suivi. Le contenu est préparé tout de suite (avant tout « await »), même si l'élève se déconnecte juste après.
+async function sbProgressPush(force, token) {
+  if (!SB.on || !currentUser || !currentUser.id || currentUser.isAdmin) return false;
+  const uid = currentUser.id;
+  if (!force && sbProgGet("dirty", uid) !== "1") return false;
+  if (!token && !SB.session) return false;
+  if (!SB.progReady) { if (!SB.progSyncing) sbProgressSync(); return false; } // jamais d'envoi avant d'avoir lu le serveur : on n'écrase rien
+  if (SB.progBusy && !token) { SB.progAgain = true; return false; }
+  const loc = sbProgLocal();
+  const row = { user_id: uid, done: loc.done, favs: loc.favs, plan: loc.plan || {}, last_doc: loc.last || null };
+  const ver = SB.progVer || 0;
+  SB.progBusy = true;
+  try {
+    const path = "/rest/v1/user_progress?on_conflict=user_id";
+    const opt = { method: "POST", body: [row], headers: { Prefer: "resolution=merge-duplicates,return=representation" } };
+    const rows = token ? await sbRaw(path, { ...opt, token }) : await sbApi(path, opt);
+    const stamp = Array.isArray(rows) && rows[0] && rows[0].updated_at ? String(rows[0].updated_at) : "";
+    if (stamp) sbProgSet("base", uid, stamp);
+    SB.progFails = 0;
+    if ((SB.progVer || 0) === ver) sbProgSet("dirty", uid, null);
+    else if (!token) { clearTimeout(SB.progTimer); SB.progTimer = setTimeout(() => { sbProgressPush(false); }, SB_PROG_DEBOUNCE_MS); }
+    return true;
+  } catch (e) {
+    SB.progFails = (SB.progFails || 0) + 1;
+    if (!token && SB.progFails < 5 && sbProgOn() && currentUser.id === uid) {
+      clearTimeout(SB.progTimer);
+      SB.progTimer = setTimeout(() => { sbProgressPush(false); }, SB_PROG_RETRY_MS);
+    }
+    return false;
+  } finally {
+    SB.progBusy = false;
+    if (SB.progAgain && !token) { SB.progAgain = false; clearTimeout(SB.progTimer); SB.progTimer = setTimeout(() => { sbProgressPush(false); }, SB_PROG_DEBOUNCE_MS); }
+  }
+}
+function sbProgApply(done, favs, plan, last) {
+  SB.progApplying = true;
+  try {
+    completed = done;
+    favorites = favs;
+    if (plan) mpSave("plan", plan);
+    if (last) mpSave("last", last);
+    refreshAfterMark();
+  } finally { SB.progApplying = false; }
+}
+// Plan : la semaine la plus récente l'emporte ; à semaine égale, les « fait » se cumulent.
+function sbProgMergePlan(srv, loc, preferLocal) {
+  if (!srv) return loc;
+  if (!loc) return srv;
+  if (srv.week !== loc.week) return srv.week > loc.week ? srv : loc;
+  const base = preferLocal ? loc : srv;
+  return { days: base.days.slice(), done: base.done.map((v, i) => !!(v || srv.done[i] || loc.done[i])), week: base.week, fin: { ...srv.fin, ...loc.fin } };
+}
+async function sbProgressSync() {
+  if (!sbProgOn() || SB.progSyncing) return;
+  const uid = currentUser.id;
+  SB.progSyncing = true;
+  try {
+    let rows;
+    try { rows = await sbGet("user_progress", "select=done,favs,plan,last_doc,updated_at&user_id=eq." + encodeURIComponent(uid) + "&limit=1"); }
+    catch (e) { return; } // réseau coupé ou session finie : le suivi reste sur l'appareil, on réessaiera
+    if (!sbProgOn() || currentUser.id !== uid) return; // déconnecté, ou autre compte, pendant l'attente
+    SB.progLastSync = Date.now();
+    const srv = Array.isArray(rows) && rows[0] ? rows[0] : null;
+    const dirty = sbProgGet("dirty", uid) === "1";
+    const base = sbProgGet("base", uid);
+    const loc = sbProgLocal();
+    SB.progReady = true;
+    if (!srv) {
+      if (loc.done.length || loc.favs.length || loc.plan || loc.last) { sbProgSet("dirty", uid, "1"); await sbProgressPush(true); }
+      return;
+    }
+    if (base && base === String(srv.updated_at)) { // le serveur n'a pas bougé depuis la dernière synchro : l'appareil fait foi
+      if (dirty) await sbProgressPush(true);
+      return;
+    }
+    const sDone = sbProgIds(srv.done), sFavs = sbProgIds(srv.favs), sPlan = sbProgPlan(srv.plan);
+    const sLast = typeof srv.last_doc === "string" ? srv.last_doc.slice(0, 120) : "";
+    let nDone, nFavs, nPlan, nLast;
+    if (dirty || !base) { // changements en attente, ou premier passage de cet appareil : on réunit, rien ne se perd
+      nDone = sbProgUnion(sDone, loc.done);
+      nFavs = sbProgUnion(sFavs, loc.favs);
+      nPlan = sbProgMergePlan(sPlan, loc.plan, dirty);
+      nLast = (dirty && loc.last) ? loc.last : (sLast || loc.last);
+    } else { // un autre appareil a écrit : le serveur fait foi (un « annuler » fait ailleurs est respecté)
+      nDone = sDone; nFavs = sFavs; nPlan = sPlan || loc.plan; nLast = sLast || loc.last;
+    }
+    const changedHere = !(sbProgSame(nDone, loc.done) && sbProgSame(nFavs, loc.favs) && sbProgSame(nPlan, loc.plan) && nLast === loc.last);
+    if (changedHere) sbProgApply(nDone, nFavs, nPlan, nLast);
+    const needPush = !(sbProgSame(nDone, sDone) && sbProgSame(nFavs, sFavs) && sbProgSame(nPlan, sPlan) && nLast === sLast);
+    if (needPush) { sbProgSet("dirty", uid, "1"); SB.progSyncing = false; await sbProgressPush(true); }
+    else { sbProgSet("base", uid, String(srv.updated_at)); sbProgSet("dirty", uid, null); }
+  } finally { SB.progSyncing = false; }
+}
+function sbProgressStart() {
+  SB.progReady = false; SB.progFails = 0; SB.progVer = 0; SB.progBusy = false; SB.progAgain = false;
+  sbProgressSync().catch(() => {});
+  if (!SB.progBound) {
+    SB.progBound = true;
+    document.addEventListener("visibilitychange", () => {
+      if (!sbProgOn()) return;
+      if (document.visibilityState === "hidden") {
+        clearTimeout(SB.progTimer);
+        if (sbProgGet("dirty", currentUser.id) === "1") sbProgressPush(false);
+      } else if (SB.progReady && Date.now() - (SB.progLastSync || 0) > SB_PROG_RESYNC_MS) {
+        sbProgressSync().catch(() => {});
+      }
+    });
+  }
+}
+// À la déconnexion : dernier envoi (avec la clé de session encore valide), puis on arrête les minuteurs.
+function sbProgressStop(token) {
+  clearTimeout(SB.progTimer);
+  if (token && SB.progReady && sbProgOn() && sbProgGet("dirty", currentUser.id) === "1") sbProgressPush(true, token);
+  SB.progReady = false;
+}
 
 // ---------- v78 : d'où vient l'élève (noté avec son compte à l'inscription) ----------
 // compteur.js garde sur l'appareil « provenance|date » (lien suivi ou site d'origine). On l'envoie une seule fois,
@@ -865,12 +1049,14 @@ async function sbEnterApp() {
     throw err;
   }
   SB.lastCheck = Date.now();
+  sbProgClaimDevice(); // v90 : le suivi gardé sur l'appareil n'est donné qu'à son propriétaire
   resetAuthForms();
   enterApp();
   sbWatchLinks();
   sbStartMessages();
   sbStartAdminWatch();
   sbStartHeartbeat();
+  sbProgressStart(); // v90 : suivi de la progression sur le compte
   sbPayReturnCheck().catch(() => {});
 }
 

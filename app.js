@@ -255,6 +255,7 @@ function saveStorage() {
   if (SB.on) {
     localStorage.setItem("monbac_favs", JSON.stringify(favorites));
     localStorage.setItem("monbac_done", JSON.stringify(completed));
+    if (typeof sbProgressChanged === "function") sbProgressChanged(); // v90 : copie sur le compte
     return;
   }
   localStorage.setItem("monbac_annales", JSON.stringify(allAnnales));
@@ -2693,7 +2694,7 @@ function closeModal(id) {
 }
 
 // ==================== MON PARCOURS (v27) : progression, conseils de méthode, planning de révision ====================
-// Tout reste sur l'appareil de l'élève (navigateur) : la progression, la dernière fiche ouverte et le planning ne sont pas envoyés au serveur.
+// v90 : la progression (fiches faites, favoris), la dernière fiche ouverte et le planning restent d'abord sur l'appareil, puis sont copiés sur le compte de l'élève (table user_progress, lisible par lui seul) : voir sbProgress* dans supabase.js.
 const MP_DAYS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
 const MP_FULL = "Sujet complet (conditions réelles)";
 const MP_FREE = "Révision libre";
@@ -2787,6 +2788,7 @@ function mpLoad(n, def) {
 }
 function mpSave(n, v) {
   try { localStorage.setItem(mpStoreKey(n), JSON.stringify(v)); } catch (e) { /* stockage plein ou bloqué : on continue sans */ }
+  if (typeof sbProgressChanged === "function") sbProgressChanged(); // v90 : copie sur le compte
 }
 function mpSerie() {
   const s = currentUser && currentUser.serie;
@@ -2914,7 +2916,7 @@ function mpSuggestion(items, plan, dayIdx, excludeId) {
   return pool[0] || null;
 }
 
-// J'ai fini la séance : coche la séance du jour et marque la fiche comme révisée (tout reste sur l'appareil).
+// J'ai fini la séance : coche la séance du jour et marque la fiche comme révisée (copié sur le compte de l'élève).
 function mpFinishSession(id) {
   const i = mpTodayIdx();
   const p = mpPlanGet();
@@ -3076,7 +3078,7 @@ function mpRenderPlan(items, plan) {
       <p>${pc.done} séance${pc.done > 1 ? "s" : ""} faite${pc.done > 1 ? "s" : ""} sur ${pc.total} cette semaine.${cd ? ` Il reste environ ${cd.weeks} semaines avant le Bac.` : ""}</p>
       <div class="mp-bar"><i style="width:${pc.total ? Math.round(pc.done / pc.total * 100) : 0}%"></i></div>
     </div>
-    <p class="mp-note">Choisis une matière par jour, puis coche chaque séance quand elle est faite. Prévois 1 h 30 à 2 h par séance, avec une pause de 10 minutes. Les cases se vident chaque lundi.</p>
+    <p class="mp-note">Choisis une matière par jour, puis coche chaque séance quand elle est faite. Prévois 1 h 30 à 2 h par séance, avec une pause de 10 minutes. Les cases se vident chaque lundi.${typeof SB !== "undefined" && SB.on ? " Ta progression et ton planning sont gardés avec ton compte : tu les retrouves sur un autre téléphone." : ""}</p>
     <div class="mp-days">${rows}</div>
     <button type="button" class="btn-outline-sm mp-reset" onclick="mpPlanReset()">Recommencer avec le planning proposé</button>`;
 }
