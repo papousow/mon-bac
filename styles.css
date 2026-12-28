@@ -3050,3 +3050,42 @@ html.est-installee, html.est-installee body { overscroll-behavior-y: contain; }
 .mbv-again { margin-top: 0.7rem; min-height: 40px; padding: 0.4rem 1rem; border: 0; border-radius: 0.6rem; background: var(--emerald-700); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
 .viewer-card:has(.viewer-body:not(.hidden) a[href^="sb:"]) .btn-print-pdf { display: none; }
 @media print { html.mbv-lock body { display: none !important; } }
+
+/* v89 : « Ma séance du jour » et onglet Leçons (Mon parcours) */
+.mp-hello p + p { margin-top: 0.1rem; }
+.mp-today-wrap { background: var(--surface); border: 2px solid var(--gold-400); box-shadow: 0 0 0 3px var(--gold-100); border-radius: var(--radius-lg); padding: 0.4rem 1rem 1rem; margin: 1rem 0; }
+.mp-today-wrap .mp-h3 { margin-top: 0.8rem; display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
+.mp-badge { display: inline-block; background: var(--gold-100); color: var(--amber-700); font-weight: 700; font-size: 0.78rem; padding: 0.2rem 0.65rem; border-radius: 999px; }
+.mp-badge.soft { background: var(--emerald-50); color: var(--emerald-800); border: 1px solid var(--emerald-100); }
+.mp-steps { list-style: none; counter-reset: mps; margin: 0.8rem 0; padding: 0; display: grid; gap: 0.7rem; }
+.mp-steps li { counter-increment: mps; display: grid; grid-template-columns: 1.7rem 1fr; gap: 0.65rem; align-items: start; font-size: 0.94rem; line-height: 1.5; color: var(--slate-700); }
+.mp-steps li::before { content: counter(mps); width: 1.7rem; height: 1.7rem; border-radius: 50%; background: var(--emerald-800); color: var(--white); font-weight: 800; font-size: 0.8rem; display: flex; align-items: center; justify-content: center; }
+.mp-finish { width: 100%; min-height: 48px; border: none; border-radius: 14px; background: var(--gold-400); color: var(--emerald-950); font-family: inherit; font-weight: 800; font-size: 1rem; cursor: pointer; }
+.mp-finish:hover { background: var(--gold-300); }
+.mp-finish:focus-visible, .mp-linkbtn:focus-visible { outline: 3px solid var(--emerald-800); outline-offset: 2px; }
+.mp-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.3rem; text-align: center; margin: 0.7rem 0 0.4rem; }
+.mp-wd { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; }
+.mp-wd small { font-weight: 700; font-size: 0.78rem; color: var(--slate-600); }
+.mp-wd.today small { color: var(--amber-700); }
+.mp-dot { width: 2.2rem; height: 2.2rem; border-radius: 50%; border: 2px solid var(--slate-300); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 0.75rem; color: var(--white); background: var(--surface); }
+.mp-dot.on { background: var(--emerald-600); border-color: var(--emerald-600); }
+.mp-dot.rest { border-color: transparent; background: var(--slate-100); color: var(--slate-600); font-size: 0.62rem; font-weight: 700; }
+.mp-wd.today .mp-dot { border-color: var(--gold-400); box-shadow: 0 0 0 3px var(--gold-100); }
+.mp-wd.today .mp-dot.on { border-color: var(--gold-400); }
+.mp-weekcard p { margin: 0.2rem 0 0; }
+.mp-today.done { text-align: center; }
+.mp-bigcheck { width: 3.4rem; height: 3.4rem; border-radius: 50%; background: var(--emerald-600); color: var(--white); font-size: 1.7rem; font-weight: 800; display: flex; align-items: center; justify-content: center; margin: 0.2rem auto 0.5rem; box-shadow: 0 0 0 6px var(--emerald-100); }
+.mp-today.done .mp-tomorrow { text-align: left; background: var(--surface); }
+.mp-tomorrow { display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; }
+.mp-tomorrow small { color: var(--emerald-700); font-weight: 700; font-size: 0.82rem; }
+.mp-tomorrow strong { color: var(--slate-900); }
+.mp-tag-ok { display: inline-block; background: var(--emerald-50); border: 1px solid var(--emerald-100); color: var(--emerald-800); font-weight: 700; font-size: 0.78rem; padding: 0.15rem 0.6rem; border-radius: 999px; }
+.mp-row-btns { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; margin-top: 0.4rem; }
+.mp-linkbtn { background: none; border: none; font-family: inherit; font-size: 0.85rem; color: var(--slate-600); text-decoration: underline; cursor: pointer; min-height: 44px; padding: 0 0.6rem; }
+.mp-kicker { font-size: 0.8rem; font-weight: 700; color: var(--emerald-700); }
+.mp-lesson-card h3 { margin: 0.25rem 0 0; font-size: 1.05rem; color: var(--slate-900); }
+.mp-lesson h3 { margin: 0.5rem 0 0; font-size: 1.15rem; color: var(--slate-900); }
+.mp-lesson.week { border: 2px solid var(--gold-400); box-shadow: 0 0 0 3px var(--gold-100); }
+.mp-lesson-top { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; }
+.mp-lesson-top small { color: var(--slate-600); font-size: 0.82rem; }
+.mp-lesson-go { width: 100%; min-height: 48px; margin-top: 0.3rem; }

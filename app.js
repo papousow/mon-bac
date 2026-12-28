@@ -2759,6 +2759,28 @@ const MP_METHOD = [
   ] }
 ];
 
+// v89 : deux leçons mises en avant (comment apprendre, comment planifier). L'une est la « leçon de la semaine », elles alternent chaque semaine.
+const MP_LESSONS = [
+  { id: "apprendre", badge: "Apprendre", t: "Comment apprendre une leçon", teaser: "5 étapes : lire, faire sa fiche, se tester, s'exercer, y revenir.", steps: [
+    "Lis la leçon en entier une première fois, sans rien copier : tu cherches l'idée générale.",
+    "Relis en repérant les définitions, les formules et les règles. Fais une fiche d'une page avec seulement l'essentiel.",
+    "Cache ta fiche et écris de mémoire ce que tu retiens. Compare, puis note ce qui manque.",
+    "Fais deux ou trois exercices sur cette leçon, puis vérifie avec le corrigé.",
+    "Reviens sur ta fiche le lendemain, puis une semaine plus tard, pendant 10 minutes."
+  ] },
+  { id: "planifier", badge: "Planifier", t: "Comment planifier ta semaine", teaser: "5 étapes : tes créneaux, tes séances, tes matières, ton repos, ton bilan.", steps: [
+    "Note tes heures de cours et tes obligations, puis repère tes créneaux libres chaque jour.",
+    "Prévois des séances de 1 h 30 à 2 h, avec une pause de 10 minutes.",
+    "Donne plus de séances aux matières qui comptent le plus dans ta série et à celles où tu as du mal.",
+    "Garde un jour pour un sujet complet en conditions réelles, et un jour de repos.",
+    "Chaque soir, coche ta séance. Le dimanche, regarde ta semaine et ajuste la suivante."
+  ], action: { label: "Faire mon planning", tab: "plan" } }
+];
+function mpLessonOfWeek() {
+  const w = parseInt(String(mpWeekKey(new Date())).split("-W")[1], 10) || 0;
+  return MP_LESSONS[w % MP_LESSONS.length];
+}
+
 function mpStoreKey(n) { return "monbac_" + n + "_" + ((currentUser && (currentUser.id || currentUser.email)) || "anon"); }
 function mpLoad(n, def) {
   try { const v = JSON.parse(localStorage.getItem(mpStoreKey(n))); return v == null ? def : v; } catch (e) { return def; }
@@ -2809,8 +2831,9 @@ function mpPlanGet() {
   if (!p || !Array.isArray(p.days) || p.days.length !== 7) {
     p = { days: mpDefaultDays(mpSubjects(mpItems()).slice(0, 5).map(s => s.name)), done: [], week: wk };
   }
-  if (p.week !== wk) { p.week = wk; p.done = []; }
+  if (p.week !== wk) { p.week = wk; p.done = []; p.fin = {}; }
   p.done = MP_DAYS.map((_, i) => !!(p.done && p.done[i]));
+  p.fin = p.fin && typeof p.fin === "object" ? p.fin : {}; // v89 : la fiche marquée révisée par « J'ai fini la séance », jour par jour
   return p;
 }
 function mpPlanSet(i, value) {
@@ -2880,36 +2903,98 @@ function mpPassHtml() {
   return `<div class="mp-card mp-pass"><strong>🎯 Objectif BAC 2027</strong><p>Les sujets et les corrigés sont gratuits. Cette rubrique montre les chapitres qui reviennent le plus dans les sujets passés (Pass Annuel : 1 000 FCFA pour 12 mois).</p>${go}</div>`;
 }
 
-function mpSuggestion(items, plan) {
-  const idx = mpTodayIdx();
+// La fiche proposée pour un jour du planning : on préfère une fiche qui a un corrigé, puis la plus récente.
+function mpSuggestion(items, plan, dayIdx, excludeId) {
+  const idx = dayIdx == null ? mpTodayIdx() : dayIdx;
   const subj = plan.days[idx];
   if (!subj || subj === MP_REST || subj === MP_FREE) return null;
-  let pool = items.filter(i => !completed.includes(i.id));
+  let pool = items.filter(i => !completed.includes(i.id) && i.id !== excludeId);
   pool = subj === MP_FULL ? pool.filter(i => kindOf(i) === "bac") : pool.filter(i => i.subject === subj);
-  pool.sort(cmpItems);
+  pool.sort((a, b) => (hasSolutionContent(b) ? 1 : 0) - (hasSolutionContent(a) ? 1 : 0) || cmpItems(a, b));
   return pool[0] || null;
+}
+
+// J'ai fini la séance : coche la séance du jour et marque la fiche comme révisée (tout reste sur l'appareil).
+function mpFinishSession(id) {
+  const i = mpTodayIdx();
+  const p = mpPlanGet();
+  if (p.days[i] === MP_REST) return;
+  p.done[i] = true;
+  if (id && !completed.includes(id)) { completed.push(id); p.fin[i] = id; }
+  mpSave("plan", p);
+  refreshAfterMark();
+}
+// Annuler : la séance n'est plus cochée et la fiche que « J'ai fini » avait marquée révisée est remise à faire.
+function mpUndoSession() {
+  const i = mpTodayIdx();
+  const p = mpPlanGet();
+  p.done[i] = false;
+  const id = p.fin[i];
+  if (id) {
+    delete p.fin[i];
+    const k = completed.indexOf(id);
+    if (k !== -1) completed.splice(k, 1);
+  }
+  mpSave("plan", p);
+  refreshAfterMark();
+}
+
+function mpWeekHtml(plan) {
+  const idx = mpTodayIdx();
+  const dots = MP_DAYS.map((d, i) => {
+    const rest = plan.days[i] === MP_REST;
+    const on = !rest && plan.done[i];
+    const state = rest ? "repos" : on ? "séance faite" : "séance à faire";
+    return `<div class="mp-wd${i === idx ? " today" : ""}" role="listitem" aria-label="${d} : ${state}${i === idx ? " (aujourd'hui)" : ""}"><small aria-hidden="true">${d[0]}</small><span class="mp-dot${rest ? " rest" : on ? " on" : ""}" aria-hidden="true">${rest ? "repos" : on ? "✓" : ""}</span></div>`;
+  }).join("");
+  const pc = mpPlanCounts(plan);
+  return `<div class="mp-card mp-weekcard"><strong>Ma semaine</strong><div class="mp-week" role="list">${dots}</div><p>${pc.done} séance${pc.done > 1 ? "s" : ""} faite${pc.done > 1 ? "s" : ""} sur ${pc.total} cette semaine.</p></div>`;
+}
+
+function mpTomorrowHtml(items, plan, excludeId) {
+  const j = (mpTodayIdx() + 1) % 7;
+  const s = plan.days[j];
+  if (s === MP_REST) return `<div class="mp-card mp-tomorrow"><small>Demain</small><strong>Jour de repos</strong></div>`;
+  if (s === MP_FREE) return `<div class="mp-card mp-tomorrow"><small>Demain</small><strong>Révision libre</strong></div>`;
+  const sug = mpSuggestion(items, plan, j, excludeId);
+  if (!sug) return `<div class="mp-card mp-tomorrow"><small>Demain</small><strong>${esc(s === MP_FULL ? "Un sujet complet" : s)}</strong></div>`;
+  return `<div class="mp-card mp-tomorrow"><small>Demain · ${esc(s === MP_FULL ? "un sujet complet" : s)}</small><strong>${esc(sug.title)}</strong>${hasSolutionContent(sug) ? `<span class="mp-tag-ok">Corrigé disponible</span>` : ""}</div>`;
+}
+
+function mpGestes(hasSol) {
+  return `<ol class="mp-steps mp-gestes"><li>Fais le sujet sans le cours, chronomètre en main.</li>${hasSol ? `<li>Compare avec le corrigé.</li>` : `<li>Le corrigé de cette fiche arrive bientôt : note ce qui te bloque.</li>`}<li>Recopie tes erreurs : l'énoncé, ton erreur, la bonne méthode.</li></ol>`;
 }
 
 function mpRenderHome(items, plan) {
   const u = currentUser || {};
-  const total = items.length;
-  const doneN = items.filter(i => completed.includes(i.id)).length;
-  const pct = total ? Math.round(doneN / total * 100) : 0;
   const pc = mpPlanCounts(plan);
   const first = /@/.test(u.name || "") ? "" : String(u.name || "").trim().split(/\s+/)[0];
   const cd = mpCountdown();
   const idx = mpTodayIdx();
+  const dayName = plan.days[idx];
+  const dayLabel = dayName === MP_FULL ? "un sujet complet" : dayName;
+  const sug = mpSuggestion(items, plan);
 
   let todayHtml = "";
-  const sug = mpSuggestion(items, plan);
-  if (plan.days[idx] !== MP_REST && plan.done[idx]) {
-    todayHtml = `<div class="mp-card mp-today done"><strong>✅ Séance du jour faite</strong><p>Bravo${first ? " " + esc(first) : ""} ! Reviens demain : un peu chaque jour, c'est ce qui compte.</p></div>`;
-  } else if (sug) {
-    todayHtml = `<h3 class="mp-h3">Aujourd'hui · ${esc(plan.days[idx] === MP_FULL ? "un sujet complet" : plan.days[idx])}</h3>
-      <p class="mp-note">Ton planning prévoit cette séance. Voici la fiche à faire en premier.</p>
-      <div class="cards-grid mp-one">${createExamCardHTML(sug)}</div>`;
-  } else if (plan.days[idx] === MP_REST) {
+  if (dayName !== MP_REST && plan.done[idx]) {
+    todayHtml = `<div class="mp-card mp-today done"><span class="mp-bigcheck" aria-hidden="true">✓</span><strong>Séance faite</strong><p>Bien joué${first ? " " + esc(first) : ""} : un peu chaque jour, c'est ce qui compte.</p>${mpTomorrowHtml(items, plan, sug && sug.id)}<div class="mp-row-btns"><button type="button" class="btn-outline-sm" onclick="mpTab('method', 'mp-lesson-week')">Lire ma leçon de la semaine</button><button type="button" class="mp-linkbtn" onclick="mpUndoSession()">Annuler la séance faite</button></div></div>`;
+  } else if (dayName === MP_REST) {
     todayHtml = `<div class="mp-card mp-today"><strong>😌 Jour de repos</strong><p>Ton planning prévoit du repos aujourd'hui. Un cerveau reposé retient mieux.</p></div>`;
+  } else if (sug) {
+    todayHtml = `<section class="mp-today-wrap" aria-label="Séance du jour">
+      <h3 class="mp-h3"><span class="mp-badge">Aujourd'hui</span> ${esc(dayLabel)}</h3>
+      <p class="mp-note">Prévois 1 h 30 à 2 h, avec une pause de 10 minutes.</p>
+      <div class="cards-grid mp-one">${createExamCardHTML(sug)}</div>
+      ${mpGestes(hasSolutionContent(sug))}
+      <button type="button" class="mp-finish" data-id="${esc(sug.id)}" onclick="mpFinishSession(this.dataset.id)">J'ai fini la séance</button>
+    </section>`;
+  } else {
+    const libre = dayName === MP_FREE;
+    todayHtml = `<section class="mp-today-wrap" aria-label="Séance du jour">
+      <h3 class="mp-h3"><span class="mp-badge">Aujourd'hui</span> ${esc(libre ? "Révision libre" : dayLabel)}</h3>
+      <p class="mp-note">${libre ? "Choisis la matière et la fiche que tu veux revoir dans la liste ci-dessous." : "Tu as déjà révisé toutes les fiches de cette matière. Revois tes erreurs, ou change la matière du jour dans l'onglet Planning."}</p>
+      <button type="button" class="mp-finish" onclick="mpFinishSession('')">J'ai fini la séance</button>
+    </section>`;
   }
 
   let lastHtml = "";
@@ -2929,27 +3014,43 @@ function mpRenderHome(items, plan) {
       : `<div class="mp-subj">${inner}</div>`;
   }).join("")}</div>` : `<div class="empty-note">Les fiches de ta série arrivent bientôt sur MON BAC.</div>`;
 
+  const les = mpLessonOfWeek();
+  const lessonHtml = `<div class="mp-card mp-lesson-card"><span class="mp-kicker">Ma leçon de la semaine</span><h3>${esc(les.t)}</h3><p>${esc(les.teaser)}</p><button type="button" class="btn-outline-sm" onclick="mpTab('method', 'mp-lesson-week')">Lire la leçon</button></div>`;
+
   document.getElementById("mp-pane-home").innerHTML = `
     <div class="mp-hello">
       <h3>${first ? "Bonjour " + esc(first) + " 👋" : "Bonjour 👋"}</h3>
       <p>${mpSerie() ? "Série " + esc(mpSerie()) + " · " + esc(mpSerieName(mpSerie())) : "Toutes les séries"}</p>
+      <p>Un peu chaque jour, c'est ce qui compte.</p>
     </div>
     <div class="mp-chips">
-      <div class="mp-chip"><b>${pct}%</b><span>${doneN} fiche${doneN > 1 ? "s" : ""} révisée${doneN > 1 ? "s" : ""} sur ${total}</span></div>
-      <div class="mp-chip"><b>${pc.done}/${pc.total}</b><span>séances de la semaine</span></div>
+      <div class="mp-chip"><b>${pc.done}/${pc.total}</b><span>séances faites cette semaine</span></div>
       ${cd ? `<div class="mp-chip gold"><b>${cd.days}</b><span>jours avant le Bac (${cd.weeks} semaines)</span></div>` : ""}
     </div>
-    ${doneN === 0 && total ? `<p class="mp-note">Appuie sur ✓ sur une fiche quand tu as fini de la réviser : ta progression grandira ici.</p>` : ""}
     ${todayHtml}
-    ${lastHtml}
+    ${mpWeekHtml(plan)}
     ${subjHtml}
+    ${lastHtml}
+    ${lessonHtml}
     ${mpPassHtml()}`;
 }
 
+// Onglet « Leçons » : les deux leçons (la leçon de la semaine en premier), puis les autres conseils de méthode.
 function mpRenderMethod() {
+  const wk = mpLessonOfWeek();
+  const ordered = [wk, ...MP_LESSONS.filter(l => l.id !== wk.id)];
+  const cards = ordered.map((l, n) => `<section class="mp-card mp-lesson${n === 0 ? " week" : ""}"${n === 0 ? ` id="mp-lesson-week"` : ""} aria-label="${esc(l.t)}">
+      <div class="mp-lesson-top"><span class="${n === 0 ? "mp-badge" : "mp-badge soft"}">${n === 0 ? "Cette semaine" : esc(l.badge)}</span><small>${l.steps.length} étapes</small></div>
+      <h3>${esc(l.t)}</h3>
+      <ol class="mp-steps">${l.steps.map(x => `<li>${esc(x)}</li>`).join("")}</ol>
+      ${l.action ? `<button type="button" class="btn-primary-sm mp-lesson-go" onclick="mpTab('${l.action.tab}')">${esc(l.action.label)}</button>` : ""}
+    </section>`).join("");
   document.getElementById("mp-pane-method").innerHTML = `
+    <p class="mp-note">Apprendre à apprendre, et organiser ta semaine.</p>
+    ${cards}
+    <h3 class="mp-h3">Autres conseils de méthode</h3>
     <p class="mp-note">Des conseils simples pour travailler mieux, pas plus. Ouvre un thème pour le lire.</p>
-    ${MP_METHOD.map(s => `<details class="mp-acc"${s.open ? " open" : ""}><summary>${esc(s.t)}</summary><ul>${s.li.map(x => `<li>${esc(x)}</li>`).join("")}</ul></details>`).join("")}`;
+    ${MP_METHOD.map(s => `<details class="mp-acc"><summary>${esc(s.t)}</summary><ul>${s.li.map(x => `<li>${esc(x)}</li>`).join("")}</ul></details>`).join("")}`;
 }
 
 function mpRenderPlan(items, plan) {
@@ -2986,13 +3087,14 @@ function renderParcours() {
   const items = mpItems();
   const plan = mpPlanGet();
   const sub = document.getElementById("mp-sub");
-  if (sub) sub.textContent = mpSerie() ? "Série " + mpSerie() + " · ta progression, tes conseils et ton planning." : "Ta progression, tes conseils et ton planning.";
+  if (sub) sub.textContent = mpSerie() ? "Série " + mpSerie() + " · ta séance du jour, tes leçons et ton planning." : "Ta séance du jour, tes leçons et ton planning.";
   mpRenderHome(items, plan);
   mpRenderMethod();
   mpRenderPlan(items, plan);
   mpTab(mpTabName);
 }
-function mpTab(name) {
+// anchorId (facultatif) : fait défiler jusqu'à cet élément, par exemple la leçon de la semaine.
+function mpTab(name, anchorId) {
   mpTabName = ["home", "method", "plan"].includes(name) ? name : "home";
   document.querySelectorAll(".mp-tab").forEach(b => {
     const on = b.dataset.mp === mpTabName;
@@ -3003,4 +3105,11 @@ function mpTab(name) {
     const el = document.getElementById("mp-pane-" + n);
     if (el) el.classList.toggle("hidden", n !== mpTabName);
   });
+  if (anchorId) {
+    const t = document.getElementById(anchorId);
+    if (t && t.scrollIntoView) {
+      const calme = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      t.scrollIntoView({ behavior: calme ? "auto" : "smooth", block: "start" });
+    }
+  }
 }
