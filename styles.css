@@ -3191,8 +3191,12 @@ button.btn-link-big { border: 0; font: inherit; font-weight: 800; cursor: pointe
   .auth-stats-row { order: 8; }
 }
 @media (max-width: 380px) {
+  .serie-tile b { font-size: 0.84rem; }
+  .serie-tile em { top: 6px; right: 4px; width: 13px; height: 13px; }
+  .serie-tile em::after { left: 4px; top: 2px; width: 3px; height: 6px; }
   .serie-tile span { font-size: 0.6rem; }
   .auth-benefits li { font-size: 0.64rem; }
 }
 
 .auth-hero-title .text-gold { white-space: nowrap; }
+@media (max-width: 340px) { .serie-tile b { font-size: 0.76rem; } .serie-tile span { font-size: 0.56rem; } }
