@@ -26,10 +26,10 @@
 @keyframes adm-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .adm-btn.spin .adm-ico { animation: none; } }
 
-/* ---- Navigation : téléphone = barre d'icônes collée sous l'en-tête du site ---- */
+/* ---- Navigation : téléphone = barre d'icônes qui défile avec la page (v100 : elle ne reste plus collée en haut) ---- */
 .adm-nav {
   display: flex; flex-wrap: nowrap; gap: 0.35rem; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
-  position: sticky; top: var(--adm-top, 0px); z-index: 30;
+  position: relative; z-index: 30;
   margin: 0 0 1rem; padding: 0.45rem 0.2rem; background: var(--bg-page); border-bottom: 1px solid var(--slate-200);
 }
 .adm-nav::-webkit-scrollbar { display: none; }
@@ -221,7 +221,7 @@
 @media (min-width: 1000px) {
   .adm-shell { display: grid; grid-template-columns: 224px minmax(0, 1fr); gap: 1.25rem; align-items: start; }
   .adm-nav {
-    flex-direction: column; overflow: visible; gap: 0.2rem; top: calc(var(--adm-top, 0px) + 12px); margin: 0; padding: 0.6rem;
+    position: sticky; flex-direction: column; overflow: visible; gap: 0.2rem; top: calc(var(--adm-top, 0px) + 12px); margin: 0; padding: 0.6rem;
     background: var(--surface); border: 1px solid var(--slate-200); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm);
   }
   .adm-nav .admin-subtab { flex-direction: row; justify-content: flex-start; gap: 0.7rem; width: 100%; min-height: 46px; padding: 0.5rem 0.8rem; border-radius: 12px; font-size: 0.92rem; text-align: left; }

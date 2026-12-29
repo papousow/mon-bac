@@ -13,7 +13,7 @@ function admShortDate(iso) {
 function admCap(t) { return t ? t.charAt(0).toUpperCase() + t.slice(1) : t; }
 function admInit(name) { return typeof sbInitials === "function" ? sbInitials(name) : String(name || "?").trim().charAt(0).toUpperCase() || "?"; }
 
-// La barre de sections reste collée sous l'en-tête du site quand on fait défiler (téléphone).
+// Ordinateur : le menu de gauche reste collé sous l'en-tête du site. Téléphone (v100) : la barre de sections défile avec la page.
 function admSyncSticky() {
   const tb = document.querySelector(".topbar");
   let top = 0;
