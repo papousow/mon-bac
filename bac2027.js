@@ -6,7 +6,9 @@
 // v56 : la rubrique s'ouvre sur la liste des matières (une carte par matière, rangées par série) ; on touche une matière pour entrer dedans.
 // v57 : bouton « Télécharger en PDF » sur chaque matière et chaque sujet d'entraînement (PDF fabriqués sur l'appareil, voir bac2027-pdf.js).
 // v76 : la liste est un menu : chaque série est un volet fermé ; on touche une série pour voir ses matières (au lieu de tout faire défiler).
-const BAC27 = { reports: [], chapters: [], sujets: [], loaded: false, failed: false, loading: null, sel: null, open: {} };
+// v98 : à la connexion, seule la liste des matières (petite) est demandée. Les chapitres et les sujets d'entraînement d'une matière ne sont demandés qu'au moment
+// où l'élève ouvre cette matière (BAC27.got) ; ceux des favoris sont demandés à l'ouverture de « Favoris ». Les comptes sans Pass ne demandent plus rien de plus.
+const BAC27 = { reports: [], chapters: [], sujets: [], loaded: false, failed: false, loading: null, sel: null, open: {}, got: {}, fetching: {}, failedDetail: {}, favAsked: {} };
 
 const BAC27_PRIO = {
   prioritaire: { label: "À réviser en priorité", cls: "p1" },
@@ -15,8 +17,12 @@ const BAC27_PRIO = {
   ancien: { label: "Pas vu dans les sujets récents", cls: "p4" }
 };
 
+function bac27ResetDetail() {
+  BAC27.chapters = []; BAC27.sujets = []; BAC27.got = {}; BAC27.fetching = {}; BAC27.failedDetail = {}; BAC27.favAsked = {};
+}
 function bac27Reset() {
-  BAC27.reports = []; BAC27.chapters = []; BAC27.sujets = []; BAC27.loaded = false; BAC27.failed = false; BAC27.loading = null; BAC27.sel = null;
+  BAC27.reports = []; BAC27.loaded = false; BAC27.failed = false; BAC27.loading = null; BAC27.sel = null;
+  bac27ResetDetail();
 }
 function bac27HasAccess() {
   return !!(currentUser && (currentUser.hasPass || currentUser.isAdmin));
@@ -51,16 +57,9 @@ function sbStartBac27() {
   if (BAC27.loading) return BAC27.loading;
   BAC27.failed = false;
   const sess = SB.session;
-  const p = Promise.all([
-    sbGetAll("bac2027", "select=*&order=sort,id"),
-    sbGetAll("bac2027_chapitres", "select=*&order=rapport_id,rang"),
-    // si la table des sujets n'est pas encore là, la rubrique reste utilisable (sans les sujets d'entraînement)
-    sbGetAll("bac2027_sujets", "select=*&order=rapport_id,rang").catch(() => [])
-  ]).then(([reports, chapters, sujets]) => {
+  const p = sbGetAll("bac2027", "select=*&order=sort,id").then(reports => {
     if (SB.session !== sess) return; // déconnexion pendant le chargement
     BAC27.reports = reports;
-    BAC27.chapters = chapters;
-    BAC27.sujets = sujets || [];
     BAC27.loaded = true;
   }).catch(() => {
     if (SB.session === sess) BAC27.failed = true;
@@ -74,13 +73,63 @@ function sbStartBac27() {
 function bac27Reload() {
   BAC27.loading = null;
   BAC27.loaded = false;
+  bac27ResetDetail();
   renderBac27();
   sbStartBac27();
+}
+// v98 : chapitres et sujets d'entraînement d'UNE matière, demandés quand l'élève l'ouvre (le serveur ne renvoie rien sans Pass ni compte admin).
+function bac27LoadReport(id) {
+  if (typeof SB === "undefined" || !SB.on || !SB.session || !bac27HasAccess()) return Promise.resolve();
+  if (BAC27.got[id]) return Promise.resolve();
+  if (BAC27.fetching[id]) return BAC27.fetching[id];
+  delete BAC27.failedDetail[id];
+  const sess = SB.session;
+  const q = "rapport_id=eq." + encodeURIComponent(id);
+  const p = Promise.all([
+    sbGetAll("bac2027_chapitres", `select=*&${q}&order=rang`),
+    // si la table des sujets n'est pas encore là, la matière reste utilisable (sans les sujets d'entraînement)
+    sbGetAll("bac2027_sujets", `select=*&${q}&order=rang`).catch(() => [])
+  ]).then(([chapters, sujets]) => {
+    if (SB.session !== sess) return; // déconnexion pendant le chargement
+    BAC27.chapters = BAC27.chapters.filter(c => c.rapport_id !== id).concat(chapters);
+    BAC27.sujets = BAC27.sujets.filter(s => s.rapport_id !== id).concat(sujets || []);
+    BAC27.got[id] = true;
+  }).catch(() => {
+    if (SB.session === sess) BAC27.failedDetail[id] = true;
+  }).finally(() => {
+    if (BAC27.fetching[id] === p) delete BAC27.fetching[id];
+    bac27Refresh();
+  });
+  BAC27.fetching[id] = p;
+  return p;
+}
+function bac27RetryReport(id) {
+  delete BAC27.failedDetail[id];
+  renderBac27();
+}
+// v98 : sujets d'entraînement mis en favori ou révisés : seulement ceux-là sont demandés (une fois chacun), quand « Favoris » s'ouvre.
+function bac27LoadSujetsByIds(ids) {
+  if (typeof SB === "undefined" || !SB.on || !SB.session || !bac27HasAccess()) return;
+  const todo = ids.filter(id => !BAC27.favAsked[id]);
+  if (!todo.length) return;
+  todo.forEach(id => { BAC27.favAsked[id] = true; });
+  const sess = SB.session;
+  const list = todo.map(id => `"${String(id).replace(/["\\]/g, "")}"`).join(",");
+  sbGetAll("bac2027_sujets", `select=*&id=in.(${encodeURIComponent(list)})&order=rapport_id,rang`).then(rows => {
+    if (SB.session !== sess) return;
+    rows.forEach(s => { if (!BAC27.sujets.some(x => x.id === s.id)) BAC27.sujets.push(s); });
+    const fv = document.getElementById("view-favorites");
+    if (fv && !fv.classList.contains("hidden") && typeof renderFavorites === "function") renderFavorites();
+  }).catch(() => {
+    todo.forEach(id => { delete BAC27.favAsked[id]; }); // nouvel essai à la prochaine ouverture de « Favoris »
+  });
 }
 // Remet à jour ce qui est ouvert (la rubrique et la fenêtre de paiement) quand les données arrivent ou changent.
 function bac27Refresh() {
   const view = document.getElementById("view-bac2027");
   if (view && !view.classList.contains("hidden")) renderBac27();
+  const fav = document.getElementById("view-favorites");
+  if (fav && !fav.classList.contains("hidden") && typeof renderFavorites === "function") renderFavorites();
   const modal = document.getElementById("payment-modal");
   if (modal && !modal.classList.contains("hidden")) { bac27PreparePayment(); const pi = document.getElementById("pay-intro"); if (pi && !pi.classList.contains("hidden")) bac27PayIntroFill(); }
 }
@@ -343,6 +392,12 @@ function bac27SujetHtml(s) {
 // Dans « Favoris » : les sujets d'entraînement mis en favori ou révisés (une fois la rubrique chargée).
 function bac27FavHtml() {
   if (!BAC27.loaded) return "";
+  // v98 : les sujets d'entraînement en favoris ou révisés ne sont plus tous chargés à la connexion : on demande ceux qui manquent.
+  const wanted = favorites.concat(completed).map(String).filter(v => v.startsWith(BAC27_VID)).map(v => v.slice(BAC27_VID.length));
+  if (wanted.length) {
+    const missing = wanted.filter(id => !BAC27.sujets.some(s => String(s.id) === id));
+    if (missing.length) bac27LoadSujetsByIds([...new Set(missing)]);
+  }
   return BAC27.sujets.map(s => {
     const vid = BAC27_VID + s.id, isFav = favorites.includes(vid), isDone = completed.includes(vid);
     const r = BAC27.reports.find(x => x.id === s.rapport_id);
@@ -368,6 +423,18 @@ function bac27FavHtml() {
   }).join("");
 }
 
+// v98 : la matière s'affiche tout de suite (titre et résumé) ; ses chapitres et sujets arrivent juste après.
+function bac27ReportWaitHtml(r, failed) {
+  return `<section class="b27-report" aria-label="${esc(bac27ReportName(r))}">
+    <div class="b27-report-head">
+      <h3>${esc(bac27ReportName(r))}</h3>
+      <p>${esc(r.summary)}</p>
+    </div>
+    <div class="link-box">${failed
+      ? `<p>La matière n'a pas pu être chargée. Vérifie ta connexion, puis réessaie.</p><button type="button" class="btn-outline-sm" data-id="${esc(r.id)}" onclick="bac27RetryReport(this.dataset.id)">Réessayer</button>`
+      : `<p>Chargement de la matière…</p>`}</div>
+  </section>`;
+}
 function bac27ReportHtml(r) {
   const chaps = BAC27.chapters.filter(c => c.rapport_id === r.id).sort((a, b) => a.rang - b.rang);
   const hidden = Math.max(0, (r.nb_chapitres || 0) - chaps.length);
@@ -523,7 +590,11 @@ function renderBac27() {
     const back = reports.length > 1
       ? `<button type="button" class="home-back" onclick="bac27Back()">← Série ${esc(cur.serie)} : toutes les matières</button>`
       : "";
-    root.innerHTML = (reports.length === 1 ? status : "") + back + bac27ReportHtml(cur);
+    // v98 : les chapitres et sujets de cette matière arrivent au moment où on l'ouvre.
+    const needDetail = bac27HasAccess() && !BAC27.got[cur.id];
+    const failedDetail = needDetail && !!BAC27.failedDetail[cur.id];
+    root.innerHTML = (reports.length === 1 ? status : "") + back + (needDetail ? bac27ReportWaitHtml(cur, failedDetail) : bac27ReportHtml(cur));
+    if (needDetail && !failedDetail) bac27LoadReport(cur.id);
     return;
   }
   root.innerHTML = status + mineMissing + bac27ListHtml(reports);
