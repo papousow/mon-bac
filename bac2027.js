@@ -86,9 +86,13 @@ function bac27Refresh() {
 }
 
 // Les rapports prêts, par ordre, pour la série de l'élève d'abord.
+// v93 : à l'ouverture de la rubrique, TSECO, TSS, TLL et TSEXP sont en haut, dans cet ordre ; les autres séries suivent dans leur ordre habituel.
+// La série de l'élève connecté reste la première de la liste (« ta série »).
+const BAC27_SERIES_EN_HAUT = ["TSECO", "TSS", "TLL", "TSEXP"];
+function bac27SerieRang(serie) { const i = BAC27_SERIES_EN_HAUT.indexOf(serie); return i < 0 ? BAC27_SERIES_EN_HAUT.length : i; }
 function bac27ReportsSorted() {
   const mine = currentUser ? currentUser.serie : "";
-  return BAC27.reports.slice().sort((a, b) => (b.serie === mine) - (a.serie === mine) || (a.sort - b.sort) || String(a.id).localeCompare(String(b.id)));
+  return BAC27.reports.slice().sort((a, b) => (b.serie === mine) - (a.serie === mine) || (bac27SerieRang(a.serie) - bac27SerieRang(b.serie)) || (a.sort - b.sort) || String(a.id).localeCompare(String(b.id)));
 }
 function bac27ReportName(r) { return `${r.serie} · ${r.subject}`; }
 function bac27HasReportForMe() {
