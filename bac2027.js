@@ -265,51 +265,107 @@ async function bac27Pdf(btn) {
   }
 }
 
-// v59 : en ouvrant un sujet, l'élève choisit : PDF dans le site, énoncé lu ici (en bas), ou téléchargement.
-function bac27SujetChoice(s) {
-  const data = `data-kind="sujet" data-id="${esc(s.id)}"`;
-  return `<div class="b27-choice" role="group" aria-label="Comment veux-tu voir ce sujet ?">
-    <p class="b27-choice-q">Comment veux-tu voir ce sujet ?</p>
-    <div class="b27-choice-btns">
-      <button type="button" class="btn-primary-sm b27-view" ${data} data-label="Ouvrir en PDF" onclick="bac27PdfView(this)"><svg class="ico" aria-hidden="true"><use href="#i-eye"/></svg><span>Ouvrir en PDF</span></button>
-      <button type="button" class="btn-outline-sm b27-read" aria-expanded="false" onclick="bac27Read(this)"><svg class="ico" aria-hidden="true"><use href="#i-book-open"/></svg><span>Voir l'énoncé ici</span></button>
-      <button type="button" class="btn-outline-sm b27-pdf" ${data} data-label="Télécharger ce sujet en PDF" onclick="bac27Pdf(this)"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg><span>Télécharger ce sujet en PDF</span></button>
+// v94 : un sujet d'entraînement s'ouvre dans le même écran de lecture que les sujets du Bac :
+// minuteur réglé sur la durée du sujet, onglets Sujet / Corrigé, bouton « Ouvrir le PDF », favoris et « Marquer comme révisé ».
+// Il réutilise la fenêtre « viewer-modal » de app.js ; l'identifiant suivi dans les favoris et les révisés est « b27s-<id> ».
+const BAC27_VID = "b27s-";
+function bac27SujetMarks(s) {
+  const vid = BAC27_VID + s.id;
+  return [favorites.includes(vid) ? "★ Favori" : "", completed.includes(vid) ? "✅ Révisé" : ""].filter(Boolean).join(" · ");
+}
+// Remet à jour, sans refaire la liste, les mentions « Favori » et « Révisé » des cartes de sujets.
+function bac27SyncMarks() {
+  document.querySelectorAll("#bac27-root .b27-suj-marks").forEach(el => {
+    const s = BAC27.sujets.find(x => BAC27_VID + x.id === el.dataset.vid);
+    el.textContent = s ? bac27SujetMarks(s) : "";
+  });
+}
+function bac27OpenPdfBtn(s) {
+  return `<button type="button" class="btn-link-big b27-open-pdf" data-b27-pdf="1" data-kind="sujet" data-id="${esc(s.id)}" data-label="Ouvrir le PDF 📄" onclick="bac27PdfView(this)"><span>Ouvrir le PDF 📄</span></button>`;
+}
+function bac27ViewerStatement(r, s) {
+  const meta = [s.duree, s.coef ? `coefficient ${s.coef}` : ""].filter(Boolean).join(" · ");
+  return `<div class="link-box">
+      <p>L'énoncé et le corrigé sont dans le même PDF.</p>
+      ${bac27OpenPdfBtn(s)}
+      <p class="link-note">${esc(r.serie)} · ${esc(r.subject)} · Sujet ${esc(s.rang)}${meta ? " · " + esc(meta) : ""}</p>
     </div>
-    <small>Le PDF contient l'énoncé et le corrigé.</small>
-  </div>`;
+    <div class="b27-rich b27-vtext">${bac27Rich(s.enonce)}</div>
+    <p class="corr-note">Sujet construit par MON BAC pour t'entraîner : ce n'est pas le sujet du Bac et rien ne garantit qu'il tombe.</p>`;
 }
-function bac27Read(btn) {
-  const body = btn.closest(".b27-suj-body"), box = body && body.querySelector(".b27-text");
-  if (!box) return;
-  const show = box.hidden;
-  box.hidden = !show;
-  btn.setAttribute("aria-expanded", show ? "true" : "false");
-  const sp = btn.querySelector("span"); if (sp) sp.textContent = show ? "Masquer l'énoncé" : "Voir l'énoncé ici";
+function bac27ViewerSolution(r, s) {
+  if (!String(s.corrige || "").trim()) return `<div class="link-box"><p>Le corrigé de ce sujet n'est pas encore sur MON BAC.</p></div>`;
+  return `<div class="link-box">
+      <p>L'énoncé et le corrigé sont dans le même PDF.</p>
+      ${bac27OpenPdfBtn(s)}
+    </div>
+    <div class="b27-rich b27-vtext">${bac27Rich(s.corrige)}</div>
+    <p class="corr-note">Corrigé rédigé par MON BAC pour t'aider à réviser. Ce n'est pas le barème officiel du CNECE.</p>`;
 }
-function bac27SujetHtml(s, open) {
+function bac27OpenSujet(id) {
+  const s = BAC27.sujets.find(x => String(x.id) === String(id));
+  const r = s && BAC27.reports.find(x => x.id === s.rapport_id);
+  if (!s || !r) return;
+  closeAnyViewer();
+  // « it » ne sert qu'au minuteur (durée, coefficient, matière) et aux favoris / révisés (identifiant).
+  currentViewerItem = { id: BAC27_VID + s.id, serie: r.serie, subject: r.subject, title: s.titre, duration: s.duree || "", coef: s.coef || 0, year: "", b27: true };
+  viewerSession += 1;
+  releaseViewerUrls();
+  document.getElementById("viewer-badge").textContent = `${r.serie} • ${r.subject} (Objectif BAC 2027)`;
+  document.getElementById("viewer-title").textContent = s.titre;
+  const stPane = document.getElementById("viewer-statement-pane"), solPane = document.getElementById("viewer-solution-pane");
+  stPane.classList.add("rich"); stPane.innerHTML = bac27ViewerStatement(r, s);
+  solPane.classList.add("rich"); solPane.innerHTML = bac27ViewerSolution(r, s);
+  document.getElementById("tab-btn-statement").textContent = "📄 Sujet";
+  document.getElementById("tab-btn-solution").textContent = String(s.corrige || "").trim() ? "🔓 Corrigé" : "Corrigé";
+  updateViewerFooterButtons();
+  resetTimer();
+  switchViewerTab("statement");
+  openModal("viewer-modal");
+}
+function bac27SujetHtml(s) {
   const probable = s.genre === "probable";
   const meta = [s.duree, s.coef ? `coefficient ${s.coef}` : ""].filter(Boolean).join(" · ");
-  return `<details class="b27-chap b27-suj ${probable ? "probable" : "type"}" ${open ? "open" : ""}>
-    <summary>
+  const vid = BAC27_VID + s.id;
+  return `<div class="b27-chap b27-suj ${probable ? "probable" : "type"}">
+    <button type="button" class="b27-suj-open" data-id="${esc(s.id)}" onclick="bac27OpenSujet(this.dataset.id)" aria-label="Ouvrir le sujet ${esc(s.rang)} : ${esc(s.titre)}">
       <span class="b27-rank" aria-hidden="true">${esc(s.rang)}</span>
       <span class="b27-chap-main">
         <strong>${esc(s.titre)}</strong>
         <span class="b27-freq">${esc(meta)}</span>
         <span class="b27-freq">${esc(s.themes)}</span>
       </span>
-      <span class="b27-prio b27-genre">${probable ? "Sujet probable" : "Sujet type"}</span>
-    </summary>
-    <div class="b27-suj-body">
-      ${bac27SujetChoice(s)}
-      <div class="b27-text" hidden>
-        <div class="b27-rich">${bac27Rich(s.enonce)}</div>
-        <details class="b27-corr">
-          <summary>Voir le corrigé</summary>
-          <div class="b27-rich">${bac27Rich(s.corrige)}</div>
-        </details>
+      <span class="b27-suj-go" aria-hidden="true">›</span>
+      <span class="b27-suj-tags"><span class="b27-prio b27-genre">${probable ? "Sujet probable" : "Sujet type"}</span><span class="b27-suj-marks" data-vid="${esc(vid)}">${esc(bac27SujetMarks(s))}</span></span>
+    </button>
+  </div>`;
+}
+// Dans « Favoris » : les sujets d'entraînement mis en favori ou révisés (une fois la rubrique chargée).
+function bac27FavHtml() {
+  if (!BAC27.loaded) return "";
+  return BAC27.sujets.map(s => {
+    const vid = BAC27_VID + s.id, isFav = favorites.includes(vid), isDone = completed.includes(vid);
+    const r = BAC27.reports.find(x => x.id === s.rapport_id);
+    if (!r || !(isFav || isDone)) return "";
+    const meta = [s.duree, s.coef ? `coefficient ${s.coef}` : ""].filter(Boolean).join(" · ");
+    return `<article class="exam-card">
+      <div>
+        <div class="card-top-tags">
+          <span class="tag-serie">${esc(r.serie)} • ${esc(r.subject)}</span>
+          <span class="tag-year">Objectif BAC 2027</span>
+          <span class="card-marks">
+            <button type="button" class="card-mark${isFav ? " on" : ""}" data-id="${esc(vid)}" onclick="toggleFavoriteById(this.dataset.id)" aria-pressed="${isFav}" aria-label="${isFav ? "Retirer des favoris" : "Ajouter aux favoris"}" title="${isFav ? "Retirer des favoris" : "Ajouter aux favoris"}">${isFav ? "★" : "☆"}</button>
+            <button type="button" class="card-mark${isDone ? " on" : ""}" data-id="${esc(vid)}" onclick="toggleCompletedById(this.dataset.id)" aria-pressed="${isDone}" aria-label="${isDone ? "Retirer des révisés" : "Marquer comme révisé"}" title="${isDone ? "Retirer des révisés" : "Marquer comme révisé"}">✓</button>
+          </span>
+        </div>
+        <h3>${esc(s.titre)}</h3>
       </div>
-    </div>
-  </details>`;
+      <div>
+        <div class="card-meta-row"><span>${esc(meta || "Sujet d'entraînement")}</span><span>${isDone ? "✅ Révisé" : ""}</span></div>
+        <div class="card-actions"><button type="button" class="btn-primary-sm" data-id="${esc(s.id)}" onclick="bac27OpenSujet(this.dataset.id)">📄 Ouvrir</button></div>
+      </div>
+    </article>`;
+  }).join("");
 }
 
 function bac27ReportHtml(r) {
@@ -321,7 +377,7 @@ function bac27ReportHtml(r) {
   const sujs = BAC27.sujets.filter(x => x.rapport_id === r.id).sort((a, b) => a.rang - b.rang);
   const hiddenSuj = Math.max(0, (r.nb_probables || 0) - sujs.length);
   const sujBody = sujs.length || hiddenSuj
-    ? `<h4 class="b27-sec">Sujets d'entraînement</h4><div class="b27-list">${sujs.map(x => bac27SujetHtml(x, false)).join("")}${hiddenSuj > 0 && !access ? bac27LockHtml(hiddenSuj, "sujet") : ""}</div>`
+    ? `<h4 class="b27-sec">Sujets d'entraînement</h4>${sujs.length ? `<p class="b27-hint">Touche un sujet pour l'ouvrir : énoncé, corrigé et minuteur.</p>` : ""}<div class="b27-list">${sujs.map(x => bac27SujetHtml(x)).join("")}${hiddenSuj > 0 && !access ? bac27LockHtml(hiddenSuj, "sujet") : ""}</div>`
     : "";
   const counted = (r.nb_sujets || 0) > 0;
   const mine = currentUser && r.serie === currentUser.serie;

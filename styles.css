@@ -3089,3 +3089,16 @@ html.est-installee, html.est-installee body { overscroll-behavior-y: contain; }
 .mp-lesson-top { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; }
 .mp-lesson-top small { color: var(--slate-600); font-size: 0.82rem; }
 .mp-lesson-go { width: 100%; min-height: 48px; margin-top: 0.3rem; }
+
+/* v94 : un sujet d'entraînement d'« Objectif BAC 2027 » s'ouvre dans l'écran de lecture des sujets du Bac */
+.b27-suj-open { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.5rem 0.75rem; align-items: start; width: 100%; min-height: 48px; padding: 0.8rem 0.9rem; border: 0; background: transparent; border-radius: var(--radius-md); font: inherit; color: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.b27-suj-open:hover { background: var(--emerald-50); }
+.b27-suj-open:focus-visible { outline: 3px solid var(--gold-500); outline-offset: 2px; }
+.b27-suj-go { grid-column: 3; grid-row: 1 / span 2; align-self: center; font-size: 1.7rem; line-height: 1; font-weight: 800; color: var(--emerald-800); }
+.b27-suj-tags { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; min-width: 0; }
+.b27-suj-tags .b27-prio { grid-column: auto; }
+.b27-suj-marks { font-size: 0.78rem; font-weight: 700; color: var(--slate-700); }
+.b27-suj-marks:empty { display: none; }
+button.btn-link-big { border: 0; font: inherit; font-weight: 800; cursor: pointer; }
+.viewer-body .b27-vtext { margin-top: 0.4rem; text-align: left; }
+.viewer-card:has(.viewer-body:not(.hidden) [data-b27-pdf]) .btn-print-pdf { display: none; }

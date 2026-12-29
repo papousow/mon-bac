@@ -1573,6 +1573,7 @@ function toggleCompletedById(id) {
 function refreshAfterMark() {
   saveStorage();
   updateProgressStats();
+  if (typeof bac27SyncMarks === "function") bac27SyncMarks();
   renderCatalog(true);
   renderExerciseSection();
   renderFavorites();
@@ -1587,16 +1588,17 @@ function renderFavorites() {
   document.getElementById("fav-count").textContent = favorites.length;
 
   const grid = document.getElementById("favorites-grid");
-  if (favItems.length === 0) {
+  const b27 = typeof bac27FavHtml === "function" ? bac27FavHtml() : ""; // v94 : sujets d'entraînement d'Objectif BAC 2027
+  if (favItems.length === 0 && !b27) {
     grid.innerHTML = `<p>Aucun sujet favori ou révisé pour le moment. Ouvrez une épreuve pour l'ajouter à vos révisions !</p>`;
     return;
   }
-  grid.innerHTML = favItems.map(item => createExamCardHTML(item)).join("");
+  grid.innerHTML = favItems.map(item => createExamCardHTML(item)).join("") + b27;
 }
 
 function updateProgressStats() {
   const total = shownAnnales().length + shownExercises().length + shownRubriques().length;
-  const doneCount = completed.length;
+  const doneCount = completed.filter(x => !String(x).startsWith("b27s-")).length; // v94 : les sujets d'Objectif BAC 2027 ne sont pas dans le total
   const pct = total > 0 ? Math.round((doneCount / total) * 100) : 0;
 
   document.getElementById("progress-percent").textContent = pct + "%";
@@ -1652,6 +1654,7 @@ function openViewer(itemId, initialTab = "statement") {
 
   document.getElementById("viewer-badge").textContent = `${it.serie} • ${it.subject}${it.year ? ` (${it.year})` : ""}`;
   document.getElementById("viewer-title").textContent = it.title;
+  document.getElementById("tab-btn-statement").textContent = "📄 Sujet (gratuit)"; // v94 : un sujet d'Objectif BAC 2027 (bac2027.js) l'écrit « Sujet »
   renderStatementPane();
   renderSolutionPane();
   document.getElementById("tab-btn-solution").textContent = solTabLabel(solutionState(it));
@@ -1830,6 +1833,7 @@ function toggleCurrentFavorite() {
   saveStorage();
   updateViewerFooterButtons();
   updateProgressStats();
+  if (typeof bac27SyncMarks === "function") bac27SyncMarks();
 }
 
 function toggleCurrentCompleted() {
@@ -1842,6 +1846,7 @@ function toggleCurrentCompleted() {
   updateProgressStats();
   renderCatalog(true);
   renderExerciseSection();
+  if (typeof bac27SyncMarks === "function") bac27SyncMarks();
 }
 
 function updateViewerFooterButtons() {
