@@ -1359,7 +1359,7 @@ async function sbLoadPreview() {
 function sbPreviewPick(serie) {
   const sel = document.getElementById("reg-serie");
   if (typeof showAuthForm === "function") showAuthForm("register");
-  if (sel) sel.value = serie;
+  if (sel) { sel.value = serie; sel.dispatchEvent(new Event("change", { bubbles: true })); } // v95 : prévient les tuiles de couleur
   const form = document.getElementById("form-register");
   if (form && form.scrollIntoView) form.scrollIntoView({ block: "center", behavior: "smooth" });
   const em = document.getElementById("reg-email");

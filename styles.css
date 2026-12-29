@@ -3102,3 +3102,97 @@ html.est-installee, html.est-installee body { overscroll-behavior-y: contain; }
 button.btn-link-big { border: 0; font: inherit; font-weight: 800; cursor: pointer; }
 .viewer-body .b27-vtext { margin-top: 0.4rem; text-align: left; }
 .viewer-card:has(.viewer-body:not(.hidden) [data-b27-pdf]) .btn-print-pdf { display: none; }
+
+
+/* ==================== v95 : page d'inscription plus courte (bannière, avantages, séries en couleur) ==================== */
+/* Avantages : trois puces sous le titre */
+.auth-benefits { list-style: none; margin: 0 0 1.4rem; padding: 0; display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.auth-benefits li {
+  display: flex; align-items: center; gap: 0.55rem; padding: 0.5rem 0.85rem 0.5rem 0.55rem;
+  background: rgba(var(--em950-rgb), 0.55); border: 1px solid rgba(255, 255, 255, 0.18); backdrop-filter: blur(6px);
+  border-radius: 999px; font-size: 0.86rem; font-weight: 600; color: #fff; line-height: 1.25;
+}
+.ab-ico {
+  flex: none; width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(var(--gold400-rgb), 0.2); color: var(--gold-400);
+}
+.ab-ico svg { width: 16px; height: 16px; }
+.auth-topbrand { display: none; }
+
+/* Séries : neuf tuiles de couleur, une touche ; la liste d'origine reste dans le formulaire (invisible) et garde la valeur envoyée */
+.serie-tiles { display: none; }
+.serie-group.has-tiles .serie-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; }
+.serie-group.has-tiles select {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; border: 0; opacity: 0;
+  overflow: hidden; clip: rect(0 0 0 0); pointer-events: none;
+}
+.serie-group { position: relative; }
+.serie-tile {
+  --tc: var(--emerald-500);
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 0.1rem;
+  min-height: 54px; padding: 0.6rem 0.3rem 0.4rem; overflow: hidden; text-align: center; cursor: pointer;
+  background: var(--surface); color: var(--slate-900); font: inherit;
+  border: 1.5px solid var(--slate-200); border-radius: 12px;
+  transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s, transform 0.1s;
+}
+.serie-tile::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: var(--tc); }
+.serie-tile b { font-size: 0.92rem; font-weight: 800; letter-spacing: 0.01em; line-height: 1.15; color: var(--slate-900); }
+.serie-tile span { font-size: 0.66rem; font-weight: 600; line-height: 1.2; color: var(--slate-600); }
+.serie-tile em {
+  position: absolute; top: 9px; right: 5px; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--tc); display: none;
+}
+.serie-tile em::after {
+  content: ""; position: absolute; left: 5px; top: 3px; width: 4px; height: 7px;
+  border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+.serie-tile:hover { border-color: var(--tc); }
+.serie-tile:active { transform: scale(0.97); }
+.serie-tile:focus-visible { outline: 3px solid var(--gold-400); outline-offset: 2px; }
+.serie-tile.on { border-color: var(--tc); box-shadow: 0 0 0 2px var(--tc); background: color-mix(in srgb, var(--tc) 11%, var(--surface)); }
+.serie-tile.on em { display: block; }
+.serie-tile[data-serie="TSECO"] { --tc: #10b981; }
+.serie-tile[data-serie="TSE"] { --tc: #3b82f6; }
+.serie-tile[data-serie="TSEXP"] { --tc: #14b8a6; }
+.serie-tile[data-serie="TSS"] { --tc: #f59e0b; }
+.serie-tile[data-serie="TLL"] { --tc: #8b5cf6; }
+.serie-tile[data-serie="TAL"] { --tc: #ec4899; }
+.serie-tile[data-serie="STG"] { --tc: #f97316; }
+.serie-tile[data-serie="STI"] { --tc: #64748b; }
+.serie-tile[data-serie="BAC-PRO"] { --tc: #84cc16; }
+
+/* Téléphone et tablette : marque en haut, titre, avantages en ligne, puis le formulaire (le bouton se voit sans défiler) */
+@media (max-width: 900px) {
+  .auth-gate { padding-top: 1.1rem; }
+  .auth-container { gap: 0.6rem; }
+  .brand-pill { display: none; }
+  .auth-topbrand {
+    order: 1; display: flex; align-items: center; gap: 0.6rem; margin: 0;
+    font-weight: 800; font-size: 1.05rem; letter-spacing: 0.04em; color: #fff;
+  }
+  .auth-topbrand .logo-mark { width: 38px; height: 38px; font-size: 0.95rem; border-radius: 11px; background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(var(--gold400-rgb), 0.45); box-shadow: none; }
+  .auth-hero-title { font-size: clamp(1.55rem, 6.4vw, 2.3rem); line-height: 1.12; }
+  .auth-benefits { order: 3; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.45rem; margin: 0; }
+  .auth-benefits li {
+    flex-direction: column; justify-content: flex-start; text-align: center; gap: 0.3rem; padding: 0.5rem 0.3rem 0.45rem;
+    border-radius: 14px; font-size: 0.7rem; line-height: 1.22;
+  }
+  .ab-ico { width: 28px; height: 28px; }
+  .auth-card { padding: 1.05rem 1rem 1rem; }
+  .auth-card-header { display: none; }
+  .auth-tabs { margin-bottom: 0.8rem; }
+  .btn-google { padding: 0.6rem 1rem; }
+  .auth-divider { margin: 0.6rem 0; }
+  .auth-card .form-group { margin-bottom: 0.55rem; }
+  .auth-card .terms-check { margin: 0 0 0.7rem; }
+  .auth-hero-subtitle { order: 6; margin-top: 0.2rem; }
+  .auth-preview { order: 5; }
+  .floating-preview-card { order: 7; }
+  .auth-stats-row { order: 8; }
+}
+@media (max-width: 380px) {
+  .serie-tile span { font-size: 0.6rem; }
+  .auth-benefits li { font-size: 0.64rem; }
+}
+
+.auth-hero-title .text-gold { white-space: nowrap; }

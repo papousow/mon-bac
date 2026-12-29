@@ -173,6 +173,7 @@ document.addEventListener("DOMContentLoaded", () => {
   loadStorage();
   initAuthCanvas();
   initAuthTabs();
+  initSerieTiles();
   initPlaceSuggestions();
   initPaymentMethodStyling();
   initDrawer();
@@ -416,6 +417,50 @@ function initPlaceSuggestions() {
   });
   dlL.innerHTML = "";
   ["Candidat libre"].concat(MALI_LYCEES.map(l => l.n).sort(fr)).forEach(n => { const o = document.createElement("option"); o.value = n; dlL.appendChild(o); });
+}
+
+// v95 : choix de la série en tuiles de couleur (une touche). La liste #reg-serie reste dans le formulaire (cachée) : c'est elle qui porte la valeur lue à l'inscription.
+function initSerieTiles() {
+  const sel = document.getElementById("reg-serie");
+  const box = document.getElementById("reg-serie-tiles");
+  if (!sel || !box || box.dataset.ready) return;
+  box.dataset.ready = "1";
+  const sync = () => {
+    box.querySelectorAll(".serie-tile").forEach(b => {
+      const on = b.dataset.serie === sel.value;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-checked", on ? "true" : "false");
+    });
+  };
+  Array.from(sel.options).forEach(o => {
+    const court = { TSECO: "Économie", TSE: "Sc. exactes", TSEXP: "Expérim.", TSS: "Sc. sociales", TLL: "Lettres", TAL: "Arts & lettres", STG: "Gestion", STI: "Techn. indus.", "BAC-PRO": "Bac pro" };
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "serie-tile";
+    b.setAttribute("role", "radio");
+    b.setAttribute("aria-label", o.textContent.trim()); // le nom complet de la série reste lu par les lecteurs d'écran
+    b.dataset.serie = o.value;
+    const code = document.createElement("b"); code.textContent = o.value;
+    const lab = document.createElement("span"); lab.textContent = court[o.value] || "";
+    const chk = document.createElement("em"); chk.setAttribute("aria-hidden", "true");
+    b.append(code, lab, chk);
+    b.addEventListener("click", () => {
+      if (sel.value !== o.value) { sel.value = o.value; sel.dispatchEvent(new Event("change", { bubbles: true })); }
+      sync();
+    });
+    box.appendChild(b);
+  });
+  sel.addEventListener("change", sync);
+  const form = document.getElementById("form-register");
+  if (form) form.addEventListener("reset", () => setTimeout(sync, 0));
+  sync();
+  // La liste devient invisible (elle garde la valeur) : plus d'étiquette qui la cible, plus d'arrêt de tabulation dessus.
+  const lbl = document.getElementById("reg-serie-label");
+  if (lbl) lbl.removeAttribute("for");
+  sel.tabIndex = -1;
+  sel.setAttribute("aria-hidden", "true");
+  const grp = box.closest(".serie-group");
+  if (grp) grp.classList.add("has-tiles");
 }
 
 function initAuthTabs() {
