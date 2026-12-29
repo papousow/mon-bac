@@ -1692,6 +1692,7 @@ function openViewer(itemId, initialTab = "statement") {
   if (typeof SB !== "undefined" && SB.on && SB.solFailed && currentUser) sbStartSolutions();
   if (typeof SB !== "undefined" && SB.on && found.solLoadState === "failed") found.solLoadState = ""; // rouvrir un sujet = nouvel essai
   closeAnyViewer();
+  resetViewerChrome();
   currentViewerItem = found;
   const it = currentViewerItem;
   viewerSession += 1;
@@ -1902,12 +1903,21 @@ function updateViewerFooterButtons() {
   document.getElementById("btn-viewer-done").textContent = isDone ? "✅ Révisé (Annuler)" : "✅ Marquer comme révisé";
 }
 
+// v99 : une fiche Énoncé ou Corrigé d'Objectif BAC 2027 (bac2027.js) cache l'autre onglet et parfois le minuteur : on rétablit tout.
+function resetViewerChrome() {
+  ["tab-btn-statement", "tab-btn-solution", "viewer-timer-box"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = "";
+  });
+}
+
 function closeViewer() {
   viewerSession += 1;
   releaseViewerUrls();
   clearInterval(timerInterval);
   timerRunning = false;
   closeModal("viewer-modal");
+  resetViewerChrome();
 }
 
 // Ferme la visionneuse et l'espace de travail (une seule fenêtre de lecture à la fois).

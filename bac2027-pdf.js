@@ -426,12 +426,17 @@ const MBPDF = (function () {
     doc.para([{ t: (probable ? "Sujet probable" : "Sujet type") + (meta ? " · " + meta : ""), b: true }], { size: 9.5, color: COL.p2, after: 1 });
     if (s.themes) doc.para([{ t: "Thèmes : " + s.themes, b: false }], { size: 9.5, color: COL.gray, after: 6 });
   }
-  function sujetBody(doc, s) {
-    doc.h2("Énoncé");
-    doc.rich(s.enonce);
-    doc.newPage();
-    doc.h2("Corrigé");
-    doc.rich(s.corrige);
+  // v99 : part = "enonce" (énoncé seul), "corrige" (corrigé seul) ; sans part, énoncé puis corrigé (PDF d'une matière entière).
+  function sujetBody(doc, s, part) {
+    if (part !== "corrige") {
+      doc.h2("Énoncé");
+      doc.rich(s.enonce);
+    }
+    if (!part) doc.newPage();
+    if (part !== "enonce") {
+      doc.h2("Corrigé");
+      doc.rich(s.corrige);
+    }
   }
   function noteBox(doc, r, extra) {
     const list = [];
@@ -452,18 +457,24 @@ const MBPDF = (function () {
     return { blob, filename, pages: doc.pages.length, ops: doc.pages, F, title: meta.title, short: meta.short };
   }
 
-  // Un sujet d'entraînement : énoncé, puis corrigé sur une nouvelle page.
-  function sujetPdf(base, r, s) {
+  // Un sujet d'entraînement. v99 : part = "enonce" (PDF de l'énoncé seul) ou "corrige" (PDF du corrigé seul) ; sans part, énoncé puis corrigé sur une nouvelle page.
+  function sujetPdf(base, r, s, part) {
+    part = part === "enonce" || part === "corrige" ? part : "";
     const name = `${r.serie} · ${r.subject}`;
+    const partLabel = part === "enonce" ? "Énoncé" : (part === "corrige" ? "Corrigé" : "");
+    const partFile = part === "enonce" ? "_Enonce" : (part === "corrige" ? "_Corrige" : "");
+    const partNote = part === "enonce"
+      ? "Sujet construit par MON BAC pour t'entraîner : ce n'est pas le sujet du Bac et rien ne garantit qu'il tombe."
+      : (part === "corrige" ? "Corrigé rédigé par MON BAC pour t'aider à réviser. Ce n'est pas le barème officiel du CNECE." : "");
     return build(base, doc => {
-      doc.cover(`Objectif BAC 2027 · série ${r.serie}`, `Sujet d'entraînement n° ${s.rang}`, `${name} : ${s.titre}`);
+      doc.cover(`Objectif BAC 2027 · série ${r.serie}`, `Sujet d'entraînement n° ${s.rang}${partLabel ? " · " + partLabel : ""}`, `${name} : ${s.titre}`);
       const probable = s.genre === "probable";
       const meta = [s.duree, s.coef ? `coefficient ${s.coef}` : ""].filter(Boolean).join(" · ");
       doc.para([{ t: (probable ? "Sujet probable" : "Sujet type") + (meta ? " · " + meta : ""), b: true }], { size: 10, color: COL.p2, after: 1 });
       if (s.themes) doc.para([{ t: "Thèmes : " + s.themes, b: false }], { size: 9.5, color: COL.gray, after: 4 });
-      sujetBody(doc, s);
-      noteBox(doc, r);
-    }, `MON-BAC_Objectif-2027_${slug(r.serie)}_${slug(r.subject)}_Sujet-${s.rang}.pdf`, { title: `${name} · Sujet d'entraînement n° ${s.rang} · Objectif BAC 2027`, subject: s.titre, short: `${name} · Sujet ${s.rang}` });
+      sujetBody(doc, s, part);
+      noteBox(doc, r, partNote);
+    }, `MON-BAC_Objectif-2027_${slug(r.serie)}_${slug(r.subject)}_Sujet-${s.rang}${partFile}.pdf`, { title: `${name} · Sujet d'entraînement n° ${s.rang}${partLabel ? " · " + partLabel : ""} · Objectif BAC 2027`, subject: s.titre, short: `${name} · Sujet ${s.rang}${partLabel ? " · " + partLabel : ""}` });
   }
 
   // Une matière : le classement des chapitres (ce que l'élève voit) puis les sujets d'entraînement avec leur corrigé.

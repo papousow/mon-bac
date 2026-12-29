@@ -3210,3 +3210,24 @@ button.btn-link-big { border: 0; font: inherit; font-weight: 800; cursor: pointe
 
 .auth-hero-title .text-gold { white-space: nowrap; }
 @media (max-width: 340px) { .serie-tile b { font-size: 0.76rem; } .serie-tile span { font-size: 0.56rem; } }
+
+/* ---------- v99 : un sujet d'« Objectif BAC 2027 » = une fiche Énoncé et une fiche Corrigé, séparées ---------- */
+.b27-suj-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.5rem 0.75rem; align-items: start; padding: 0.8rem 0.9rem 0.5rem; }
+.b27-suj-head .b27-suj-tags { grid-column: auto; margin-top: 0.15rem; }
+.b27-suj-parts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; padding: 0 0.9rem 0.9rem; }
+.b27-part { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.4rem; min-height: 56px; padding: 0.55rem 0.7rem; border: 1px solid var(--emerald-100); border-radius: var(--radius-md); background: var(--emerald-50); font: inherit; color: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.b27-part:hover { border-color: var(--emerald-500); }
+.b27-part:focus-visible { outline: 3px solid var(--gold-500); outline-offset: 2px; }
+.b27-part.corrige { background: var(--amber-50); border-color: var(--gold-300); }
+.b27-part.corrige:hover { border-color: var(--gold-500); }
+.b27-part.off { cursor: default; opacity: 0.7; }
+.b27-part.off:hover { border-color: var(--gold-300); }
+.b27-part-main { display: grid; gap: 0.1rem; min-width: 0; }
+.b27-part-main strong { font-size: 0.95rem; line-height: 1.25; color: var(--slate-900); }
+.b27-part-main small { font-size: 0.74rem; line-height: 1.3; color: var(--slate-600); overflow-wrap: anywhere; }
+.b27-part .b27-suj-go { grid-column: auto; grid-row: auto; align-self: center; }
+@media (max-width: 360px) {
+  .b27-suj-head { padding: 0.7rem 0.6rem 0.4rem; }
+  .b27-suj-parts { padding: 0 0.6rem 0.7rem; gap: 0.4rem; }
+  .b27-part { padding: 0.5rem 0.5rem; }
+}

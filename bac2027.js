@@ -244,7 +244,7 @@ function bac27LoadPdfLib() {
   if (!BAC27_PDF_LIB) {
     BAC27_PDF_LIB = new Promise((resolve, reject) => {
       const sc = document.createElement("script");
-      sc.src = "bac2027-pdf.js?v=58";
+      sc.src = "bac2027-pdf.js?v=99";
       sc.onload = () => resolve();
       sc.onerror = () => { BAC27_PDF_LIB = null; reject(new Error("bac2027-pdf.js")); };
       document.head.appendChild(sc);
@@ -256,13 +256,16 @@ function bac27LoadPdfLib() {
 // Si la préparation a pris du temps (première fois : polices à charger), le téléphone peut refuser un téléchargement lancé « tout seul » :
 // le bouton passe alors à « PDF prêt » et c'est le toucher suivant qui enregistre le fichier.
 // Fabrique le PDF d'une matière ou d'un sujet à partir de ce que le serveur a déjà renvoyé à cet élève.
+// v99 : « sujet:enonce » = le PDF de l'énoncé seul, « sujet:corrige » = le PDF du corrigé seul (« sujet » = les deux, utilisé nulle part).
 async function bac27PdfJob(kind, id) {
   await bac27LoadPdfLib();
+  const part = String(kind).split(":")[1] || "";
+  kind = String(kind).split(":")[0];
   if (kind === "sujet") {
     const s = BAC27.sujets.find(x => String(x.id) === id);
     const r = s && BAC27.reports.find(x => x.id === s.rapport_id);
     if (!s || !r) throw new Error("sujet introuvable");
-    return MBPDF.sujetPdf("", r, s);
+    return MBPDF.sujetPdf("", r, s, part);
   }
   const r = BAC27.reports.find(x => x.id === id);
   if (!r) throw new Error("matière introuvable");
@@ -315,7 +318,7 @@ async function bac27Pdf(btn) {
 }
 
 // v94 : un sujet d'entraînement s'ouvre dans le même écran de lecture que les sujets du Bac :
-// minuteur réglé sur la durée du sujet, onglets Sujet / Corrigé, bouton « Ouvrir le PDF », favoris et « Marquer comme révisé ».
+// minuteur réglé sur la durée du sujet, bouton « Ouvrir le PDF », favoris et « Marquer comme révisé ». (v99 : fiche Énoncé et fiche Corrigé séparées, un PDF pour chacune.)
 // Il réutilise la fenêtre « viewer-modal » de app.js ; l'identifiant suivi dans les favoris et les révisés est « b27s-<id> ».
 const BAC27_VID = "b27s-";
 function bac27SujetMarks(s) {
@@ -329,14 +332,15 @@ function bac27SyncMarks() {
     el.textContent = s ? bac27SujetMarks(s) : "";
   });
 }
-function bac27OpenPdfBtn(s) {
-  return `<button type="button" class="btn-link-big b27-open-pdf" data-b27-pdf="1" data-kind="sujet" data-id="${esc(s.id)}" data-label="Ouvrir le PDF 📄" onclick="bac27PdfView(this)"><span>Ouvrir le PDF 📄</span></button>`;
+function bac27OpenPdfBtn(s, part) {
+  const label = part === "corrige" ? "Ouvrir le PDF du corrigé 📄" : "Ouvrir le PDF de l'énoncé 📄";
+  return `<button type="button" class="btn-link-big b27-open-pdf" data-b27-pdf="1" data-kind="sujet:${part === "corrige" ? "corrige" : "enonce"}" data-id="${esc(s.id)}" data-label="${esc(label)}" onclick="bac27PdfView(this)"><span>${esc(label)}</span></button>`;
 }
 function bac27ViewerStatement(r, s) {
   const meta = [s.duree, s.coef ? `coefficient ${s.coef}` : ""].filter(Boolean).join(" · ");
   return `<div class="link-box">
-      <p>L'énoncé et le corrigé sont dans le même PDF.</p>
-      ${bac27OpenPdfBtn(s)}
+      <p>Ce PDF contient l'énoncé seul. Le corrigé a sa propre fiche.</p>
+      ${bac27OpenPdfBtn(s, "enonce")}
       <p class="link-note">${esc(r.serie)} · ${esc(r.subject)} · Sujet ${esc(s.rang)}${meta ? " · " + esc(meta) : ""}</p>
     </div>
     <div class="b27-rich b27-vtext">${bac27Rich(s.enonce)}</div>
@@ -345,48 +349,65 @@ function bac27ViewerStatement(r, s) {
 function bac27ViewerSolution(r, s) {
   if (!String(s.corrige || "").trim()) return `<div class="link-box"><p>Le corrigé de ce sujet n'est pas encore sur MON BAC.</p></div>`;
   return `<div class="link-box">
-      <p>L'énoncé et le corrigé sont dans le même PDF.</p>
-      ${bac27OpenPdfBtn(s)}
+      <p>Ce PDF contient le corrigé seul. L'énoncé a sa propre fiche.</p>
+      ${bac27OpenPdfBtn(s, "corrige")}
+      <p class="link-note">${esc(r.serie)} · ${esc(r.subject)} · Sujet ${esc(s.rang)}</p>
     </div>
     <div class="b27-rich b27-vtext">${bac27Rich(s.corrige)}</div>
     <p class="corr-note">Corrigé rédigé par MON BAC pour t'aider à réviser. Ce n'est pas le barème officiel du CNECE.</p>`;
 }
-function bac27OpenSujet(id) {
+// v99 : chaque sujet a deux fiches séparées. part = "enonce" (par défaut) ou "corrige". Les marques « Favori » et « Révisé » restent celles du sujet.
+function bac27HasCorrige(s) { return !!String(s.corrige || "").trim(); }
+function bac27OpenSujet(id, part) {
+  part = part === "corrige" ? "corrige" : "enonce";
   const s = BAC27.sujets.find(x => String(x.id) === String(id));
   const r = s && BAC27.reports.find(x => x.id === s.rapport_id);
   if (!s || !r) return;
+  if (part === "corrige" && !bac27HasCorrige(s)) return;
   closeAnyViewer();
   // « it » ne sert qu'au minuteur (durée, coefficient, matière) et aux favoris / révisés (identifiant).
   currentViewerItem = { id: BAC27_VID + s.id, serie: r.serie, subject: r.subject, title: s.titre, duration: s.duree || "", coef: s.coef || 0, year: "", b27: true };
   viewerSession += 1;
   releaseViewerUrls();
+  const corr = part === "corrige";
   document.getElementById("viewer-badge").textContent = `${r.serie} • ${r.subject} (Objectif BAC 2027)`;
-  document.getElementById("viewer-title").textContent = s.titre;
+  document.getElementById("viewer-title").textContent = `${s.titre} · ${corr ? "Corrigé" : "Énoncé"}`;
   const stPane = document.getElementById("viewer-statement-pane"), solPane = document.getElementById("viewer-solution-pane");
-  stPane.classList.add("rich"); stPane.innerHTML = bac27ViewerStatement(r, s);
-  solPane.classList.add("rich"); solPane.innerHTML = bac27ViewerSolution(r, s);
-  document.getElementById("tab-btn-statement").textContent = "📄 Sujet";
-  document.getElementById("tab-btn-solution").textContent = String(s.corrige || "").trim() ? "🔓 Corrigé" : "Corrigé";
+  const stBtn = document.getElementById("tab-btn-statement"), solBtn = document.getElementById("tab-btn-solution");
+  stPane.classList.add("rich"); stPane.innerHTML = corr ? "" : bac27ViewerStatement(r, s);
+  solPane.classList.add("rich"); solPane.innerHTML = corr ? bac27ViewerSolution(r, s) : "";
+  // Une seule fiche à la fois : l'autre onglet est caché (rétabli à l'ouverture et à la fermeture de n'importe quelle fiche).
+  stBtn.textContent = "📄 Énoncé"; solBtn.textContent = "🔓 Corrigé";
+  stBtn.style.display = corr ? "none" : ""; solBtn.style.display = corr ? "" : "none";
+  const timer = document.getElementById("viewer-timer-box");
+  if (timer) timer.style.display = corr ? "none" : ""; // le minuteur sert à faire l'énoncé, pas à lire le corrigé
   updateViewerFooterButtons();
   resetTimer();
-  switchViewerTab("statement");
+  switchViewerTab(corr ? "solution" : "statement");
   openModal("viewer-modal");
 }
 function bac27SujetHtml(s) {
   const probable = s.genre === "probable";
   const meta = [s.duree, s.coef ? `coefficient ${s.coef}` : ""].filter(Boolean).join(" · ");
   const vid = BAC27_VID + s.id;
+  const t = esc(s.titre), rk = esc(s.rang);
+  const corr = bac27HasCorrige(s)
+    ? `<button type="button" class="b27-part corrige" data-id="${esc(s.id)}" data-part="corrige" onclick="bac27OpenSujet(this.dataset.id, this.dataset.part)" aria-label="Ouvrir le corrigé du sujet ${rk} : ${t}"><span class="b27-part-main"><strong>🔓 Corrigé</strong><small>Réponses rédigées</small></span><span class="b27-suj-go" aria-hidden="true">›</span></button>`
+    : `<div class="b27-part corrige off" aria-label="Corrigé du sujet ${rk} : bientôt"><span class="b27-part-main"><strong>Corrigé</strong><small>Bientôt</small></span></div>`;
   return `<div class="b27-chap b27-suj ${probable ? "probable" : "type"}">
-    <button type="button" class="b27-suj-open" data-id="${esc(s.id)}" onclick="bac27OpenSujet(this.dataset.id)" aria-label="Ouvrir le sujet ${esc(s.rang)} : ${esc(s.titre)}">
-      <span class="b27-rank" aria-hidden="true">${esc(s.rang)}</span>
+    <div class="b27-suj-head">
+      <span class="b27-rank" aria-hidden="true">${rk}</span>
       <span class="b27-chap-main">
-        <strong>${esc(s.titre)}</strong>
+        <strong>${t}</strong>
         <span class="b27-freq">${esc(meta)}</span>
         <span class="b27-freq">${esc(s.themes)}</span>
+        <span class="b27-suj-tags"><span class="b27-prio b27-genre">${probable ? "Sujet probable" : "Sujet type"}</span><span class="b27-suj-marks" data-vid="${esc(vid)}">${esc(bac27SujetMarks(s))}</span></span>
       </span>
-      <span class="b27-suj-go" aria-hidden="true">›</span>
-      <span class="b27-suj-tags"><span class="b27-prio b27-genre">${probable ? "Sujet probable" : "Sujet type"}</span><span class="b27-suj-marks" data-vid="${esc(vid)}">${esc(bac27SujetMarks(s))}</span></span>
-    </button>
+    </div>
+    <div class="b27-suj-parts">
+      <button type="button" class="b27-part enonce" data-id="${esc(s.id)}" data-part="enonce" onclick="bac27OpenSujet(this.dataset.id, this.dataset.part)" aria-label="Ouvrir l'énoncé du sujet ${rk} : ${t}"><span class="b27-part-main"><strong>📄 Énoncé</strong><small>Sujet seul, avec minuteur</small></span><span class="b27-suj-go" aria-hidden="true">›</span></button>
+      ${corr}
+    </div>
   </div>`;
 }
 // Dans « Favoris » : les sujets d'entraînement mis en favori ou révisés (une fois la rubrique chargée).
@@ -417,7 +438,7 @@ function bac27FavHtml() {
       </div>
       <div>
         <div class="card-meta-row"><span>${esc(meta || "Sujet d'entraînement")}</span><span>${isDone ? "✅ Révisé" : ""}</span></div>
-        <div class="card-actions"><button type="button" class="btn-primary-sm" data-id="${esc(s.id)}" onclick="bac27OpenSujet(this.dataset.id)">📄 Ouvrir</button></div>
+        <div class="card-actions"><button type="button" class="btn-primary-sm" data-id="${esc(s.id)}" data-part="enonce" onclick="bac27OpenSujet(this.dataset.id, this.dataset.part)">📄 Énoncé</button>${bac27HasCorrige(s) ? `<button type="button" class="btn-outline-sm" data-id="${esc(s.id)}" data-part="corrige" onclick="bac27OpenSujet(this.dataset.id, this.dataset.part)">🔓 Corrigé</button>` : ""}</div>
       </div>
     </article>`;
   }).join("");
@@ -444,7 +465,7 @@ function bac27ReportHtml(r) {
   const sujs = BAC27.sujets.filter(x => x.rapport_id === r.id).sort((a, b) => a.rang - b.rang);
   const hiddenSuj = Math.max(0, (r.nb_probables || 0) - sujs.length);
   const sujBody = sujs.length || hiddenSuj
-    ? `<h4 class="b27-sec">Sujets d'entraînement</h4>${sujs.length ? `<p class="b27-hint">Touche un sujet pour l'ouvrir : énoncé, corrigé et minuteur.</p>` : ""}<div class="b27-list">${sujs.map(x => bac27SujetHtml(x)).join("")}${hiddenSuj > 0 && !access ? bac27LockHtml(hiddenSuj, "sujet") : ""}</div>`
+    ? `<h4 class="b27-sec">Sujets d'entraînement</h4>${sujs.length ? `<p class="b27-hint">Chaque sujet a sa fiche Énoncé (avec minuteur) et sa fiche Corrigé : touche celle que tu veux ouvrir.</p>` : ""}<div class="b27-list">${sujs.map(x => bac27SujetHtml(x)).join("")}${hiddenSuj > 0 && !access ? bac27LockHtml(hiddenSuj, "sujet") : ""}</div>`
     : "";
   const counted = (r.nb_sujets || 0) > 0;
   const mine = currentUser && r.serie === currentUser.serie;
