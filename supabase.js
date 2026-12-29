@@ -997,7 +997,8 @@ async function sbLoadAdminData() {
     const ap = activePass.get(p.id);
     const lp = lastPay.get(p.id);
     return {
-      id: p.id, name: p.full_name || p.email || "—", email: p.email || "", serie: p.serie || "—", city: p.city || "", school: p.school || "", phone: p.phone || "",
+      // v103 : un élève sans nom n'est plus nommé par son e-mail (l'e-mail a sa propre ligne dans la Fiche et la colonne Contact)
+      id: p.id, name: p.full_name || SB_NO_NAME, noName: !p.full_name, email: p.email || "", serie: p.serie || "—", city: p.city || "", school: p.school || "", phone: p.phone || "",
       lastSeen: p.last_seen_at ? (Date.parse(p.last_seen_at) || 0) : 0,
       registeredAt: String(p.created_at || "").slice(0, 10),
       hasPass: !!ap,
@@ -1835,7 +1836,7 @@ async function sbAdminTogglePass(id) {
   if (!s) return;
   try {
     if (s.hasPass) {
-      if (!confirm(`Révoquer le Pass de ${s.name} ?`)) return;
+      if (!confirm(`Révoquer le Pass de ${s.noName ? s.email : s.name} ?`)) return;
       // Le Pass se termine une seconde après son début : fini d'après l'horloge du serveur, quelle que soit l'heure de ce téléphone.
       const rows = await sbGet("passes", `select=id,starts_at,ends_at&user_id=eq.${id}`);
       const limit = Date.now() - 24 * 3600 * 1000;
@@ -2275,9 +2276,10 @@ async function sbAdminRefreshChats() {
 }
 
 // v91 : initiales pour la pastille ronde (jamais plus de deux lettres)
+const SB_NO_NAME = "Nom non renseigné"; // v103
 function sbInitials(name) {
   const w = String(name || "").trim().split(/\s+/).filter(Boolean);
-  if (!w.length) return "?";
+  if (!w.length || String(name).trim() === SB_NO_NAME) return "?";
   return ((w[0][0] || "") + (w.length > 1 ? (w[w.length - 1][0] || "") : "")).toUpperCase();
 }
 

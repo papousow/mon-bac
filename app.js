@@ -2440,7 +2440,7 @@ function viewStudentDetail(id) {
   if (!s) return;
   document.getElementById("student-detail-body").innerHTML = `
     <div style="line-height:1.8;font-size:0.92rem;">
-      <p><strong>Nom complet :</strong> ${esc(s.name)}</p>
+      <p><strong>Nom complet :</strong> ${s.noName ? "Non renseigné" : esc(s.name)}</p>
       <p><strong>Identifiant / E-mail :</strong> ${esc(s.email)}</p>
       <p><strong>Série du Bac :</strong> ${esc(s.serie)}</p>
       <p><strong>Ville :</strong> ${esc(s.city || "Non renseignée")}</p>
@@ -2734,7 +2734,7 @@ function exportStudentsCSV() {
     return '"' + s.replace(/"/g, '""') + '"';
   };
   const headers = ["Nom", "Email", "Serie", "Ville", "Lycee", "WhatsApp", "Inscription", "Pass_Annuel_1000F", "Operateur", "Statut"];
-  const rows = allStudents.map(s => [s.name, s.email, s.serie, s.city || "", s.school || "", s.phone || "", s.registeredAt, s.hasPass ? "OUI" : "NON", s.operator || "", s.status].map(cell).join(","));
+  const rows = allStudents.map(s => [s.noName ? "" : s.name, s.email, s.serie, s.city || "", s.school || "", s.phone || "", s.registeredAt, s.hasPass ? "OUI" : "NON", s.operator || "", s.status].map(cell).join(","));
   const csv = "\uFEFF" + [headers.map(cell).join(","), ...rows].join("\r\n");
   const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
   const link = document.createElement("a");
