@@ -2655,6 +2655,16 @@ html.sb-restoring .boot-splash {
 
 /* ==================== OBJECTIF BAC 2027 (v51) ==================== */
 .nav-bac27 { position: relative; }
+/* v97 : « Objectif BAC 2027 » reste sur une seule ligne, son badge « Nouveau » juste derrière */
+.nav-bac27 .nav-label { white-space: nowrap; margin-right: 0.4rem; }
+.nav-bac27 .nav-new { flex: 0 0 auto; }
+@media (min-width: 901px) {
+  #student-nav .nav-bac27 { padding-right: 0.45rem; }
+}
+@media (min-width: 901px), (max-width: 340px) {
+  .nav-bac27 .nav-label { margin-right: 0.3rem; }
+  .nav-bac27 .nav-new { font-size: 0.62rem; padding: 0.1rem 0.4rem; }
+}
 .nav-new { margin-left: auto; font-size: 0.68rem; font-weight: 800; padding: 0.12rem 0.5rem; border-radius: 999px; background: var(--gold-400); color: var(--on-gold); }
 .hero-bac27 { grid-template-columns: 1fr; }
 .hero-bac27 p + p { margin-top: 0.6rem; }

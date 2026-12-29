@@ -21,8 +21,8 @@
   <!-- Polices : chargées sans bloquer l'affichage (la page de connexion apparaît tout de suite avec les polices du téléphone, puis les polices MON BAC prennent le relais). -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap"></noscript>
-  <link rel="stylesheet" href="styles.css?v=96" />
-  <link rel="stylesheet" href="modern.css?v=88" />
+  <link rel="stylesheet" href="styles.css?v=97" />
+  <link rel="stylesheet" href="modern.css?v=97" />
   <link rel="stylesheet" href="admin.css?v=91" />
   <!-- v70 : icône MB pour Google et les navigateurs : fichier favicon.ico à la racine (48 x 48 et plus, carré plein, sans coins transparents) + version PNG 192 x 192. -->
   <link rel="icon" href="/favicon.ico" sizes="48x48">
@@ -691,7 +691,7 @@
           </button>
           <!-- v92 : Objectif BAC 2027 descend dans « Réviser », juste après Trimestre -->
           <button class="nav-btn nav-bac27" data-view="bac2027" onclick="switchMainView('bac2027')">
-            <svg class="ico" aria-hidden="true"><use href="#i-target"/></svg>Objectif BAC 2027<span class="nav-new">Nouveau</span>
+            <svg class="ico" aria-hidden="true"><use href="#i-target"/></svg><span class="nav-label">Objectif BAC 2027</span><span class="nav-new">Nouveau</span>
           </button>
           <button class="nav-btn" data-view="favorites" onclick="switchMainView('favorites')">
             <svg class="ico" aria-hidden="true"><use href="#i-star"/></svg>Mes Révisions (<span id="fav-count">0</span>)

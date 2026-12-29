@@ -207,17 +207,17 @@ html.js-reveal .reveal { transition-delay: var(--reveal-delay, 0s); }
   .option-card:hover, .exam-card:hover, .home-subj:hover { transform: none; }
 }
 
-/* ---------- v74 : ordinateur — menu fixe à gauche, liste du compte qui défile ---------- */
+/* ---------- v74 : ordinateur — menu fixe à gauche, liste du compte qui défile (v97 : 264 px, pour que « Objectif BAC 2027 » et son badge tiennent sur une ligne) ---------- */
 /* La liste du compte ne dépasse plus le bas de la fenêtre : elle défile à l'intérieur (le bouton « Se déconnecter » reste atteignable). */
 .dropdown-menu { max-height: calc(100vh - 9rem); max-height: calc(100dvh - 9rem); overflow-y: auto; overscroll-behavior: contain; }
 @media (min-width: 901px) {
-  .app-shell { padding-left: 232px; }
+  .app-shell { padding-left: 264px; }
   /* Le menu fixe vit dans la barre du haut : celle-ci ne doit ni glisser ni flouter (sinon le menu la suivrait). */
   .topbar, .topbar.is-scrolled { -webkit-backdrop-filter: none; backdrop-filter: none; }
   .topbar.is-scrolled { background: var(--emerald-950); }
   .topbar.is-hidden { transform: none; }
   #student-nav {
-    position: fixed; top: 0; left: 0; bottom: 0; z-index: 45; width: 232px; box-sizing: border-box;
+    position: fixed; top: 0; left: 0; bottom: 0; z-index: 45; width: 264px; box-sizing: border-box;
     display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0.15rem;
     overflow-x: hidden; overflow-y: auto; overscroll-behavior: auto;
     padding: 0 0.6rem; background: var(--emerald-950); color: var(--white);
