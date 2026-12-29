@@ -504,11 +504,13 @@ function initAuthTabs() {
     const serie = document.getElementById("reg-serie").value;
     const email = document.getElementById("reg-email").value.trim().toLowerCase();
     const password = document.getElementById("reg-password").value;
-    const name = shortLabel(email);
+    // v104 : nom et prénoms demandés à l'inscription (espaces superflus retirés)
+    const fullName = document.getElementById("reg-name").value.trim().replace(/\s+/g, " ");
+    const name = fullName || shortLabel(email);
     const city = "";
     const school = "";
 
-    if (SB.on) { await sbOnRegister({ serie, email, password }); return; }
+    if (SB.on) { await sbOnRegister({ serie, email, password, fullName }); return; }
 
     if (await isAdminId(email)) {
       showAuthAlert("Cet identifiant est réservé à l'administration.");
@@ -685,6 +687,8 @@ function showAuthAlert(msg, isSuccess = false) {
   box.textContent = msg;
   box.classList.remove("hidden", "success");
   if (isSuccess) box.classList.add("success");
+  // v104 : sur téléphone le bouton est en bas et le message en haut : on le ramène à l'écran pour que l'élève le voie
+  try { box.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (e) { /* sans effet */ }
 }
 
 function hideAuthAlert() {

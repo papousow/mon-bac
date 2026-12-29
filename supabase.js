@@ -346,13 +346,20 @@ async function sbOnRegister(v) {
     showAuthAlert("Pour créer votre compte, acceptez les conditions d'utilisation.");
     return;
   }
+  // v104 : nom et prénoms obligatoires : au moins deux mots, des lettres seulement (ni « @ » ni chiffre : pas d'adresse e-mail à cette place)
+  const fullName = String(v.fullName || "").trim().replace(/\s+/g, " ");
+  const nameWords = fullName.split(" ").filter(Boolean);
+  if (nameWords.length < 2 || nameWords.some(w => w.length < 2) || !/^[\p{L}\p{M}][\p{L}\p{M}'’ .-]*$/u.test(fullName)) {
+    showAuthAlert("Écris ton nom et ton prénom, en lettres (exemple : Aminata Traoré). Pas d'adresse e-mail dans cette case.");
+    return;
+  }
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email)) { showAuthAlert("Entre une adresse e-mail valide (par exemple ton adresse Gmail)."); return; }
   if (v.password.length < SB_PW_MIN) { showAuthAlert("Le mot de passe doit avoir au moins " + SB_PW_MIN + " caractères."); return; }
   showAuthAlert("Création de ton compte…", true);
   try {
     const data = await sbWithCaptcha(meta => sbRaw("/auth/v1/signup", {
       method: "POST",
-      body: { email: v.email, password: v.password, data: { serie: v.serie, terms_version: TERMS_VERSION, ...(sbStoredSource() ? { signup_source: sbStoredSource() } : {}) }, ...(meta ? { gotrue_meta_security: meta } : {}) }
+      body: { email: v.email, password: v.password, data: { serie: v.serie, full_name: fullName, terms_version: TERMS_VERSION, ...(sbStoredSource() ? { signup_source: sbStoredSource() } : {}) }, ...(meta ? { gotrue_meta_security: meta } : {}) }
     }));
     const user = data && (data.user || (data.id ? data : null));
     if (user && Array.isArray(user.identities) && user.identities.length === 0) {
