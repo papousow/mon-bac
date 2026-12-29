@@ -1654,6 +1654,7 @@ function openViewer(itemId, initialTab = "statement") {
   document.getElementById("viewer-title").textContent = it.title;
   renderStatementPane();
   renderSolutionPane();
+  document.getElementById("tab-btn-solution").textContent = solTabLabel(solutionState(it));
   if (typeof sbSolRevalidate === "function") sbSolRevalidate(it); // v81 : texte venu du téléphone, revérifié en silence
   updateViewerFooterButtons();
   resetTimer();
@@ -1724,6 +1725,9 @@ function renderStatementInto(pane, it, alive, hint) {
 function renderSolutionPane() {
   renderSolutionInto(document.getElementById("viewer-solution-pane"), currentViewerItem, it => currentViewerItem === it);
 }
+
+// v92 : l'onglet « Corrigé » montre un cadenas OUVERT quand l'élève a accès (tout compte connecté), fermé seulement s'il n'est pas connecté.
+function solTabLabel(st) { return st === "locked" ? "🔒 Corrigé" : st === "none" ? "Corrigé" : "🔓 Corrigé"; }
 
 function renderSolutionInto(pane, it, alive) {
   const st = solutionState(it);
@@ -2130,6 +2134,7 @@ function openWorkspace(itemId) {
 
   document.getElementById("work-badge").textContent = `${it.serie} • ${it.subject}${it.year ? ` (${it.year})` : ""}`;
   document.getElementById("work-title").textContent = it.title;
+  document.getElementById("work-tab-solution").textContent = solTabLabel(solutionState(it));
   document.getElementById("work-clock-note").textContent = workNote();
   document.getElementById("work-presets").innerHTML = list.map(p =>
     `<button type="button" class="work-preset" data-key="${p.key}" onclick="workSetPreset(this.dataset.key)">${esc(p.label)} · ${esc(fmtDuration(p.minutes))}</button>`).join("");

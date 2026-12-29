@@ -660,9 +660,6 @@
             </div>
             <button type="button" class="drawer-close" aria-label="Fermer le menu" onclick="closeDrawer()">✕</button>
           </div>
-          <button class="nav-btn nav-bac27" data-view="bac2027" onclick="switchMainView('bac2027')">
-            <svg class="ico" aria-hidden="true"><use href="#i-target"/></svg>Objectif BAC 2027<span class="nav-new">Nouveau</span>
-          </button>
           <p class="drawer-label">Sujets du Bac</p>
           <button class="nav-btn active" data-view="catalog" onclick="switchMainView('catalog')">
             <svg class="ico" aria-hidden="true"><use href="#i-book"/></svg>Annales du Bac
@@ -682,6 +679,10 @@
           </button>
           <button class="nav-btn" data-view="terms" onclick="switchMainView('terms')">
             <svg class="ico" aria-hidden="true"><use href="#i-calendar"/></svg>Trimestre
+          </button>
+          <!-- v92 : Objectif BAC 2027 descend dans « Réviser », juste après Trimestre -->
+          <button class="nav-btn nav-bac27" data-view="bac2027" onclick="switchMainView('bac2027')">
+            <svg class="ico" aria-hidden="true"><use href="#i-target"/></svg>Objectif BAC 2027<span class="nav-new">Nouveau</span>
           </button>
           <button class="nav-btn" data-view="favorites" onclick="switchMainView('favorites')">
             <svg class="ico" aria-hidden="true"><use href="#i-star"/></svg>Mes Révisions (<span id="fav-count">0</span>)
@@ -1433,7 +1434,7 @@
           📄 Sujet (gratuit)
         </button>
         <button type="button" id="tab-btn-solution" class="v-tab" onclick="switchViewerTab('solution')">
-          🔐 Corrigé
+          🔓 Corrigé
         </button>
       </div>
 
@@ -1481,7 +1482,7 @@
       <div class="viewer-tabs work-tabs">
         <button type="button" id="work-tab-statement" class="v-tab active" onclick="workSwitchTab('statement')">📄 Sujet</button>
         <button type="button" id="work-tab-copy" class="v-tab" onclick="workSwitchTab('copy')">✍️ Ma copie</button>
-        <button type="button" id="work-tab-solution" class="v-tab" onclick="workSwitchTab('solution')">🔐 Corrigé</button>
+        <button type="button" id="work-tab-solution" class="v-tab" onclick="workSwitchTab('solution')">🔓 Corrigé</button>
       </div>
 
       <div id="work-pane-statement" class="viewer-body"></div>
@@ -1610,7 +1611,7 @@
   <script src="lecteur.js?v=82"></script>
   <script src="supabase.js?v=91"></script>
   <script src="bac2027.js?v=86"></script>
-  <script src="app.js?v=91"></script>
+  <script src="app.js?v=92"></script>
   <script src="lot.js?v=83"></script>
   <script src="modern.js?v=87"></script>
   <script src="partage.js?v=60"></script>
