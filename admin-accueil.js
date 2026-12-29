@@ -188,6 +188,14 @@ function admAfterTab(tab) {
       const top = shell.getBoundingClientRect().top + window.scrollY - (parseInt(getComputedStyle(document.documentElement).getPropertyValue("--adm-top"), 10) || 0) - 8;
       if (window.scrollY > top) window.scrollTo({ top: Math.max(0, top), behavior: "auto" });
     }
+    // v101 : Discussions sur ordinateur, la zone de discussion occupe toute la hauteur de l'écran sous l'en-tête
+    if (tab === "chat" && window.innerWidth >= 1240) {
+      const pn = document.getElementById("admin-tab-chat");
+      if (pn) {
+        const t = pn.getBoundingClientRect().top + window.scrollY - (parseInt(getComputedStyle(document.documentElement).getPropertyValue("--adm-top"), 10) || 0) - 8;
+        window.scrollTo({ top: Math.max(0, t), behavior: "auto" });
+      }
+    }
   } catch (e) { /* rien */ }
 }
 

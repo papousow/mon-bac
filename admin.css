@@ -230,7 +230,11 @@
 
   .adm-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
-  .adm-chat { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 1rem; align-items: stretch; height: calc(100vh - var(--adm-top, 0px) - 230px); min-height: 460px; max-height: 780px; }
+}
+
+/* v101 : discussions en deux colonnes (liste + conversation) seulement quand la place suffit ; en dessous, une colonne à la fois avec le bouton Retour */
+@media (min-width: 1240px) {
+  .adm-chat { display: grid; grid-template-columns: clamp(300px, 34%, 340px) minmax(0, 1fr); gap: 1rem; align-items: stretch; height: calc(100vh - var(--adm-top, 0px) - 16px); min-height: 460px; max-height: none; scroll-margin-top: calc(var(--adm-top, 0px) + 8px); }
   .adm-chat:not(.chat-open) .chat-main, .adm-chat.chat-open .chat-side { display: flex; flex-direction: column; }
   .adm-chat.hidden { display: none; }
   .adm-chat .chat-side { overflow-y: auto; padding-right: 0.2rem; }
@@ -238,5 +242,11 @@
   .adm-chat .chat-thread { flex: 1; }
   .adm-chat .chat-msgs { max-height: none; }
   .adm-chat .chat-back { display: none; }
+  /* v101 : zone de réponse compacte (boutons rapides, puis champ et bouton Envoyer côte à côte) pour laisser la place aux messages */
+  .adm-chat .chat-reply { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "q q" "t s"; gap: 0.4rem 0.6rem; align-items: end; padding: 0.6rem 0.8rem; }
+  .adm-chat .chat-reply .adm-quick-replies { grid-area: q; }
+  .adm-chat .chat-reply textarea { grid-area: t; min-height: 52px; }
+  .adm-chat .chat-reply .msg-send { grid-area: s; align-self: stretch; min-height: 52px; padding: 0 1.4rem; }
+  .adm-quick-replies .adm-chip { min-height: 32px; }
   .chat-thread.hidden + .chat-empty-pane { display: flex; flex: 1; }
 }

@@ -2368,7 +2368,7 @@ function sbRenderThread() {
       <div id="admin-thread-msgs" class="chat-msgs"></div>
       <div class="chat-reply">
         <div class="adm-chips adm-quick-replies" role="group" aria-label="Réponses rapides">${SB_QUICK_REPLIES.map((q, i) => `<button type="button" class="adm-chip" onclick="sbAdminQuick(${i})">${esc(q[0])}</button>`).join("")}</div>
-        <textarea id="admin-reply-text" maxlength="1000" rows="3" placeholder="Ta réponse au candidat…"></textarea>
+        <textarea id="admin-reply-text" maxlength="1000" rows="2" placeholder="Ta réponse au candidat…"></textarea>
         <button class="msg-send" onclick="sbAdminReply()">Envoyer</button>
       </div>`;
   }
